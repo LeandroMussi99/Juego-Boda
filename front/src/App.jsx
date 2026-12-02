@@ -37,7 +37,7 @@ function App() {
   useEffect(() => {
     if (!invitado?.id) return;
 
-    fetch(`http://localhost:8080/api/invitados/${invitado.id}`)
+    fetch(`${import.meta.env.VITE_API_URL}/api/invitados/${invitado.id}`)
       .then((res) => {
         if (!res.ok) throw new Error('No se pudo sincronizar');
         return res.json();

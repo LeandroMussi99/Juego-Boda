@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Camera, Check, Loader2 } from 'lucide-react';
+import { Camera, Video, Image as ImageIcon, Check, Loader2, X } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import styles from './ListaMisiones.module.css';
 
@@ -8,6 +8,7 @@ const ListaMisiones = ({ invitadoId, onMisionCompletada }) => {
   const [cargandoMisiones, setCargandoMisiones] = useState(true);
   const [misionCargando, setMisionCargando] = useState(null);
   const [misionesCompletadas, setMisionesCompletadas] = useState([]);
+  const [misionSeleccionada, setMisionSeleccionada] = useState(null);
 
   useEffect(() => {
     Promise.all([
@@ -29,6 +30,7 @@ const ListaMisiones = ({ invitadoId, onMisionCompletada }) => {
     const archivo = e.target.files[0];
     if (!archivo) return;
 
+    setMisionSeleccionada(null);
     setMisionCargando(misionId);
 
     try {
@@ -79,7 +81,7 @@ const ListaMisiones = ({ invitadoId, onMisionCompletada }) => {
     }
   };
 
-  if (cargandoMisiones) return <p style={{ textAlign: 'center' }}>Cargando misiones secretas... 🕵️‍♂️</p>;
+  if (cargandoMisiones) return <p style={{ textAlign: 'center' }}>Cargando misiones secretas...</p>;
 
   // 1. Calculamos progreso y ordenamos (pendientes arriba, completadas abajo)
   const totalMisiones = misiones.length;
@@ -104,6 +106,65 @@ const ListaMisiones = ({ invitadoId, onMisionCompletada }) => {
           </div>
         </div>
       )}
+
+      {/* Modal selector: Foto, Video o Galería */}
+      {misionSeleccionada && (
+        <div className={styles.modalOverlay} onClick={() => setMisionSeleccionada(null)}>
+          <div className={styles.modalOpciones} onClick={(e) => e.stopPropagation()}>
+            <div className={styles.modalHeader}>
+              <h3>¿Cómo querés subir tu prueba?</h3>
+              <button
+                type="button"
+                className={styles.btnCerrarModal}
+                onClick={() => setMisionSeleccionada(null)}
+                aria-label="Cerrar"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <p className={styles.modalSubtitulo}>{misionSeleccionada.descripcion}</p>
+
+            <div className={styles.listaOpciones}>
+              <label className={styles.opcionBtn}>
+                <Camera size={20} strokeWidth={2} />
+                <span>Sacar foto ahora</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  style={{ display: 'none' }}
+                  onChange={(e) => manejarSubida(e, misionSeleccionada.id, misionSeleccionada.puntos)}
+                />
+              </label>
+
+              <label className={styles.opcionBtn}>
+                <Video size={20} strokeWidth={2} />
+                <span>Grabar video ahora</span>
+                <input
+                  type="file"
+                  accept="video/*"
+                  capture="environment"
+                  style={{ display: 'none' }}
+                  onChange={(e) => manejarSubida(e, misionSeleccionada.id, misionSeleccionada.puntos)}
+                />
+              </label>
+
+              <label className={`${styles.opcionBtn} ${styles.opcionSecundaria}`}>
+                <ImageIcon size={20} strokeWidth={2} />
+                <span>Elegir de la galería</span>
+                <input
+                  type="file"
+                  accept="image/*,video/*"
+                  style={{ display: 'none' }}
+                  onChange={(e) => manejarSubida(e, misionSeleccionada.id, misionSeleccionada.puntos)}
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* 2. Barra de progreso */}
       <div className={styles.progresoContainer}>
         <div className={styles.progresoHeader}>
@@ -139,21 +200,18 @@ const ListaMisiones = ({ invitadoId, onMisionCompletada }) => {
                   <Check size={15} strokeWidth={2.5} /> Lista
                 </span>
               ) : (
-                <label className={`${styles.botonLabel} ${estaCargando ? styles.botonCargando : ''}`}>
-                   {estaCargando ? (
+                <button
+                  type="button"
+                  className={`${styles.botonLabel} ${estaCargando ? styles.botonCargando : ''}`}
+                  onClick={() => setMisionSeleccionada(mision)}
+                  disabled={misionCargando !== null}
+                >
+                  {estaCargando ? (
                     <><Loader2 size={15} /> Subiendo</>
-                   ) : (
+                  ) : (
                     <><Camera size={15} strokeWidth={2} /> Cumplir</>
-                   )}
-                  <input
-                    type="file"
-                    accept="image/*, video/*"
-                    capture="environment"
-                    style={{ display: 'none' }}
-                    onChange={(e) => manejarSubida(e, mision.id, mision.puntos)}
-                    disabled={misionCargando !== null}
-                  />
-                </label>
+                  )}
+                </button>
               )}
             </div>
           </div>
