@@ -1,27 +1,28 @@
 import { useState, useEffect } from 'react';
-import styles from './ListaMisiones.module.css'; 
+import { Camera, Check, Loader2 } from 'lucide-react';
+import confetti from 'canvas-confetti';
+import styles from './ListaMisiones.module.css';
 
 const ListaMisiones = ({ invitadoId, onMisionCompletada }) => {
   const [misiones, setMisiones] = useState([]);
   const [cargandoMisiones, setCargandoMisiones] = useState(true);
   const [misionCargando, setMisionCargando] = useState(null);
-  
   const [misionesCompletadas, setMisionesCompletadas] = useState([]);
 
   useEffect(() => {
     Promise.all([
-      fetch('http://localhost:8080/api/misiones').then(res => res.json()),
-      fetch(`http://localhost:8080/api/capturas/completadas/${invitadoId}`).then(res => res.json())
+      fetch(`${import.meta.env.VITE_API_URL}/api/misiones`).then(res => res.json()),
+      fetch(`${import.meta.env.VITE_API_URL}/api/capturas/completadas/${invitadoId}`).then(res => res.json())
     ])
-    .then(([datosMisiones, datosCompletadas]) => {
-      setMisiones(datosMisiones);
-      setMisionesCompletadas(datosCompletadas);
-      setCargandoMisiones(false);
-    })
-    .catch((err) => {
-      console.error('Error al cargar datos:', err);
-      setCargandoMisiones(false);
-    });
+      .then(([datosMisiones, datosCompletadas]) => {
+        setMisiones(datosMisiones);
+        setMisionesCompletadas(datosCompletadas);
+        setCargandoMisiones(false);
+      })
+      .catch((err) => {
+        console.error('Error al cargar datos:', err);
+        setCargandoMisiones(false);
+      });
   }, [invitadoId]);
 
   const manejarSubida = async (e, misionId, puntosMision) => {
@@ -39,10 +40,13 @@ const ListaMisiones = ({ invitadoId, onMisionCompletada }) => {
         method: 'POST',
         body: formData,
       });
-      
+
+      if (!resCloudinary.ok) {
+        throw new Error('No se pudo subir el archivo. Revisá tu señal e intentá de nuevo.');
+      }
       const dataCloudinary = await resCloudinary.json();
 
-      const resBackend = await fetch('http://localhost:8080/api/capturas', {
+      const resBackend = await fetch(`${import.meta.env.VITE_API_URL}/api/capturas`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -60,25 +64,65 @@ const ListaMisiones = ({ invitadoId, onMisionCompletada }) => {
       setMisionesCompletadas([...misionesCompletadas, misionId]);
       onMisionCompletada(puntosMision);
 
+      confetti({
+        particleCount: 45,
+        spread: 60,
+        origin: { y: 0.75 },
+        colors: ['#9A8548', '#C4B27E', '#F6F3EA', '#5E7A62']
+      });
+
     } catch (error) {
       alert(`Error: ${error.message}`);
     } finally {
       setMisionCargando(null);
-      e.target.value = null; 
+      e.target.value = null;
     }
   };
 
   if (cargandoMisiones) return <p style={{ textAlign: 'center' }}>Cargando misiones secretas... 🕵️‍♂️</p>;
 
+  // 1. Calculamos progreso y ordenamos (pendientes arriba, completadas abajo)
+  const totalMisiones = misiones.length;
+  const cantidadCompletadas = misionesCompletadas.length;
+  const porcentaje = totalMisiones > 0 ? Math.round((cantidadCompletadas / totalMisiones) * 100) : 0;
+
+  const misionesOrdenadas = [...misiones].sort((a, b) => {
+    const aCompletada = misionesCompletadas.includes(a.id);
+    const bCompletada = misionesCompletadas.includes(b.id);
+    return Number(aCompletada) - Number(bCompletada);
+  });
+
   return (
     <div className={styles.contenedor}>
-      {misiones.map((mision) => {
+      {/* Overlay bloqueante mientras sube foto o video */}
+      {misionCargando !== null && (
+        <div className={styles.overlaySubida}>
+          <div className={styles.cajaSubida}>
+            <div className={styles.spinner} />
+            <h3>Subiendo prueba...</h3>
+            <p>Por favor, no cierres ni cambies de pantalla.</p>
+          </div>
+        </div>
+      )}
+      {/* 2. Barra de progreso */}
+      <div className={styles.progresoContainer}>
+        <div className={styles.progresoHeader}>
+          <span>Tu progreso</span>
+          <strong>{cantidadCompletadas} / {totalMisiones} ({porcentaje}%)</strong>
+        </div>
+        <div className={styles.barraFondo}>
+          <div className={styles.barraRelleno} style={{ width: `${porcentaje}%` }} />
+        </div>
+      </div>
+
+      {/* 3. Lista de misiones */}
+      {misionesOrdenadas.map((mision) => {
         const estaCargando = misionCargando === mision.id;
         const estaCompletada = misionesCompletadas.includes(mision.id);
 
         return (
-          <div 
-            key={mision.id} 
+          <div
+            key={mision.id}
             className={`${styles.tarjeta} ${estaCompletada ? styles.tarjetaCompletada : ''}`}
           >
             <div className={styles.infoMision}>
@@ -89,22 +133,25 @@ const ListaMisiones = ({ invitadoId, onMisionCompletada }) => {
 
             <div className={styles.acciones}>
               <span className={styles.puntos}>{mision.puntos} pts</span>
-              
-              {/* Botón dinámico según el estado */}
+
               {estaCompletada ? (
                 <span className={`${styles.botonLabel} ${styles.botonCompletado}`}>
-                  ✅ Lista
+                  <Check size={15} strokeWidth={2.5} /> Lista
                 </span>
               ) : (
                 <label className={`${styles.botonLabel} ${estaCargando ? styles.botonCargando : ''}`}>
-                  {estaCargando ? 'Subiendo... ⏳' : '📷 Cumplir'}
-                  <input 
-                    type="file" 
-                    accept="image/*, video/*" 
-                    capture="environment" 
-                    style={{ display: 'none' }} 
+                   {estaCargando ? (
+                    <><Loader2 size={15} /> Subiendo</>
+                   ) : (
+                    <><Camera size={15} strokeWidth={2} /> Cumplir</>
+                   )}
+                  <input
+                    type="file"
+                    accept="image/*, video/*"
+                    capture="environment"
+                    style={{ display: 'none' }}
                     onChange={(e) => manejarSubida(e, mision.id, mision.puntos)}
-                    disabled={estaCargando}
+                    disabled={misionCargando !== null}
                   />
                 </label>
               )}

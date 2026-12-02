@@ -4,108 +4,219 @@
   align-items: center;
   justify-content: center;
   min-height: 100vh;
-  font-family: sans-serif;
   padding: 20px;
-  background-color: #f4f7f6;
 }
 
 .tarjeta {
-  background: white;
-  padding: 30px;
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  background-color: var(--bg-tarjeta);
+  padding: 32px 26px 26px 26px;
+  border-radius: 22px;
+  border: 1px solid var(--dorado-borde);
+  box-shadow: var(--sombra-fuerte);
   width: 100%;
-  max-width: 350px;
+  max-width: 380px;
   display: flex;
   flex-direction: column;
-  gap: 15px;
+  gap: 16px;
+  position: relative;
 }
 
-.titulo {
+.encabezadoBoda {
   text-align: center;
+  margin-bottom: 4px;
+}
+
+.fecha {
+  display: inline-block;
+  font-family: var(--fuente-serif);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 3px;
+  color: var(--dorado);
+  margin-bottom: 6px;
+}
+
+.nombresNovios {
+  font-family: var(--fuente-script);
+  font-size: 46px;
+  font-weight: 400;
+  color: var(--dorado-oscuro);
+  line-height: 1.1;
   margin: 0;
-  color: #333;
+}
+
+.separador {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 10px auto 10px auto;
+  width: 65%;
+}
+
+.linea {
+  flex: 1;
+  height: 1px;
+  background-color: var(--dorado-borde);
+}
+
+.corazon {
+  color: var(--dorado);
+  fill: rgba(154, 133, 72, 0.18);
 }
 
 .subtitulo {
-  text-align: center;
-  color: #666;
-  margin-bottom: 10px;
-  font-size: 14px;
+  color: var(--texto-suave);
+  font-size: 13.5px;
+  margin: 0;
 }
 
-.input {
-  padding: 12px;
-  border-radius: 8px;
-  border: 1px solid #ccc;
-  font-size: 15px;
-  outline: none;
-  transition: border-color 0.2s;
-}
-
-.input:focus {
-  border-color: #007BFF;
-}
-
-.boton {
-  padding: 12px;
-  border-radius: 8px;
-  border: none;
-  background-color: #007BFF;
-  color: white;
-  font-size: 16px;
-  font-weight: bold;
-  cursor: pointer;
-  transition: background 0.3s;
-  margin-top: 10px;
-}
-
-.boton:disabled {
-  background-color: #ccc;
-  cursor: not-allowed;
-}
-
-/* Estilos para la sección de la foto de perfil */
+/* --- Foto de perfil --- */
 .fotoContainer {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  margin-bottom: 5px;
 }
 
 .fotoPreview {
-  width: 100px;
-  height: 100px;
+  width: 96px;
+  height: 96px;
   border-radius: 50%;
   object-fit: cover;
-  border: 3px solid #007BFF;
+  border: 2.5px solid var(--dorado);
+  padding: 3px;
+  background-color: var(--bg-tarjeta);
 }
 
 .avatarVacio {
-  width: 100px;
-  height: 100px;
+  width: 96px;
+  height: 96px;
   border-radius: 50%;
-  background-color: #eee;
+  background-color: var(--bg-suave);
+  border: 1.5px dashed var(--dorado-claro);
+  color: var(--dorado);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 40px;
 }
 
 .botonFoto {
-  background-color: #e9ecef;
-  color: #333;
-  padding: 8px 12px;
-  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background-color: var(--bg-suave);
+  color: var(--dorado-oscuro);
+  padding: 8px 14px;
+  border-radius: 999px;
   font-size: 13px;
-  font-weight: bold;
+  font-weight: 600;
   cursor: pointer;
-  text-align: center;
-  border: 1px solid #ccc;
-  transition: background 0.2s;
+  border: 1px solid var(--dorado-borde);
+  transition: all 0.2s ease;
 }
 
 .botonFoto:hover {
-  background-color: #dde0e3;
+  background-color: var(--dorado);
+  color: #ffffff;
+  border-color: var(--dorado);
+}
+
+/* --- Inputs --- */
+.campos {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.input {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--dorado-borde);
+  background-color: #FAF9F5;
+  font-family: var(--fuente-sans);
+  font-size: 14.5px;
+  color: var(--texto-oscuro);
+  outline: none;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.input::placeholder {
+  color: #A09684;
+}
+
+.input:focus {
+  border-color: var(--dorado);
+  background-color: #ffffff;
+}
+
+/* --- Checkbox Recordar --- */
+.recordarContainer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--texto-suave);
+  cursor: pointer;
+  user-select: none;
+  align-self: flex-start;
+  margin-top: -4px;
+}
+
+.recordarCheckbox {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--dorado);
+  cursor: pointer;
+}
+
+/* --- Botón principal --- */
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 13px;
+  border-radius: 12px;
+  border: none;
+  background: linear-gradient(135deg, var(--dorado), var(--dorado-oscuro));
+  color: #ffffff;
+  font-family: var(--fuente-sans);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(154, 133, 72, 0.3);
+  transition: transform 0.15s ease, opacity 0.2s ease;
+}
+
+.boton:active {
+  transform: scale(0.98);
+}
+
+.boton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.versiculo {
+  font-family: var(--fuente-serif);
+  font-style: italic;
+  font-size: 14.5px;
+  color: var(--texto-suave);
+  text-align: center;
+  line-height: 1.4;
+  margin: 4px 0 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--dorado-borde);
+}
+
+.iconoGirando {
+  animation: girar 1s linear infinite;
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
 }

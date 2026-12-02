@@ -1,25 +1,83 @@
 .contenedor {
-  padding: 10px;
-  font-family: sans-serif;
-  padding-bottom: 80px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cargando {
+  text-align: center;
+  color: var(--texto-suave);
+  font-size: 14px;
+  margin-top: 40px;
 }
 
 .titulo {
-  text-align: center;
-  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-family: var(--fuente-serif);
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--texto-oscuro);
+  margin: 4px 0 4px 0;
 }
 
+.iconoTitulo {
+  color: var(--dorado);
+}
+
+/* --- Pestañas (Tabs) --- */
+.tabs {
+  display: flex;
+  gap: 10px;
+  background-color: var(--bg-suave);
+  padding: 5px;
+  border-radius: 14px;
+  border: 1px solid var(--dorado-borde);
+}
+
+.tab {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 10px;
+  font-family: var(--fuente-sans);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  background-color: transparent;
+  color: var(--texto-suave);
+  transition: all 0.2s ease;
+}
+
+.tabActivo {
+  background-color: var(--dorado);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(154, 133, 72, 0.25);
+}
+
+/* --- Gestión de Invitados --- */
 .tarjeta {
-  background-color: white;
-  border-radius: 12px;
-  padding: 15px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  background-color: var(--bg-tarjeta);
+  border-radius: 16px;
+  padding: 16px;
+  border: 1px solid var(--dorado-borde);
+  box-shadow: var(--sombra-suave);
 }
 
 .subtitulo {
-  margin: 0 0 15px 0;
-  border-bottom: 2px solid #f0f0f0;
+  font-family: var(--fuente-serif);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--texto-oscuro);
+  margin: 0 0 14px 0;
   padding-bottom: 10px;
+  border-bottom: 1px solid var(--dorado-borde);
 }
 
 .listaJugadores {
@@ -32,9 +90,11 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 10px;
-  border: 1px solid #eee;
-  border-radius: 8px;
+  gap: 10px;
+  padding: 10px 12px;
+  background-color: #FAF9F5;
+  border: 1px solid var(--dorado-borde);
+  border-radius: 12px;
 }
 
 .infoPerfil {
@@ -48,108 +108,106 @@
   height: 40px;
   border-radius: 50%;
   object-fit: cover;
+  border: 1.5px solid var(--dorado-borde);
 }
 
 .avatarVacio {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background-color: #eee;
+  background-color: var(--bg-suave);
+  border: 1px solid var(--dorado-borde);
+  color: var(--dorado);
   display: flex;
   justify-content: center;
   align-items: center;
-  font-size: 20px;
 }
 
 .textoNombre {
   margin: 0;
-  font-weight: bold;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--texto-oscuro);
 }
 
 .textoMesa {
-  margin: 0;
+  margin: 2px 0 0 0;
   font-size: 12px;
-  color: #666;
+  color: var(--texto-suave);
 }
 
-/* Badges y Botones */
+/* --- Badges y Botones de Rol --- */
 .badgeSuperAdmin {
-  background-color: #212529;
-  color: #ffd700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background-color: var(--texto-oscuro);
+  color: var(--dorado-claro);
   padding: 5px 10px;
-  border-radius: 20px;
+  border-radius: 999px;
   font-size: 12px;
-  font-weight: bold;
-  border: 1px solid #ffd700;
+  font-weight: 600;
+  border: 1px solid var(--dorado);
+}
+
+.btnHacerAdmin,
+.btnQuitarAdmin,
+.btnDeshabilitado {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  font-family: var(--fuente-sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
 }
 
 .btnHacerAdmin {
-  background-color: #ffc107;
-  color: #000;
-  border: none;
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-weight: bold;
-  cursor: pointer;
+  background-color: var(--bg-suave);
+  color: var(--dorado-oscuro);
+  border: 1px solid var(--dorado);
+}
+
+.btnHacerAdmin:hover {
+  background-color: var(--dorado);
+  color: #ffffff;
 }
 
 .btnQuitarAdmin {
-  background-color: #dc3545;
-  color: white;
-  border: none;
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-weight: bold;
-  cursor: pointer;
+  background-color: transparent;
+  color: var(--terracota);
+  border: 1px solid rgba(184, 80, 66, 0.4);
+}
+
+.btnQuitarAdmin:hover {
+  background-color: var(--terracota);
+  color: #ffffff;
 }
 
 .btnDeshabilitado {
-  background-color: #ccc;
-  color: white;
-  border: none;
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-weight: bold;
+  background-color: var(--bg-suave);
+  color: var(--texto-suave);
+  border: 1px solid var(--dorado-borde);
   cursor: not-allowed;
-}
-
-/* --- Pestañas (Tabs) --- */
-.tabs {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 20px;
-}
-
-.tab {
-  flex: 1;
-  padding: 12px;
-  border: none;
-  border-radius: 8px;
-  font-weight: bold;
-  cursor: pointer;
-  background-color: #e9ecef;
-  color: #666;
-  transition: all 0.3s;
-}
-
-.tabActivo {
-  background-color: #007BFF;
-  color: white;
+  opacity: 0.7;
 }
 
 /* --- Tarjetas de Fotos --- */
 .gridFotos {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .tarjetaFoto {
-  background-color: white;
-  border-radius: 12px;
+  background-color: var(--bg-tarjeta);
+  border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-  border: 1px solid #eee;
+  border: 1px solid var(--dorado-borde);
+  box-shadow: var(--sombra-suave);
 }
 
 .imagenCaptura {
@@ -157,24 +215,42 @@
   height: 300px;
   object-fit: cover;
   display: block;
-  background-color: #000;
+  background-color: #1f1b14;
 }
 
 .infoCaptura {
-  padding: 15px;
+  padding: 16px;
 }
 
 .misionTexto {
-  font-weight: bold;
-  margin: 0 0 5px 0;
-  color: #333;
-  font-size: 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-weight: 600;
+  margin: 0 0 6px 0;
+  color: var(--texto-oscuro);
+  font-size: 15px;
+  line-height: 1.35;
 }
 
 .invitadoTexto {
-  margin: 0 0 15px 0;
-  font-size: 14px;
-  color: #666;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 16px 0;
+  font-size: 13.5px;
+  color: var(--texto-suave);
+}
+
+.iconoInline {
+  color: var(--dorado);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.iconoInlineSuave {
+  color: var(--texto-suave);
+  flex-shrink: 0;
 }
 
 .accionesFoto {
@@ -182,33 +258,156 @@
   gap: 10px;
 }
 
-.btnAprobar {
+.btnAprobar,
+.btnRechazar {
   flex: 1;
-  background-color: #28a745;
-  color: white;
-  border: none;
-  padding: 12px;
-  border-radius: 8px;
-  font-weight: bold;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 11px;
+  border-radius: 10px;
+  font-family: var(--fuente-sans);
+  font-size: 13.5px;
+  font-weight: 600;
   cursor: pointer;
+  border: none;
+  transition: opacity 0.2s ease, transform 0.1s ease;
+}
+
+.btnAprobar:active,
+.btnRechazar:active {
+  transform: scale(0.98);
+}
+
+.btnAprobar {
+  background-color: var(--salvia);
+  color: #ffffff;
 }
 
 .btnRechazar {
+  background-color: var(--terracota);
+  color: #ffffff;
+}
+
+/* --- Estado Vacío --- */
+.mensajeVacio {
+  text-align: center;
+  color: var(--texto-suave);
+  padding: 36px 20px;
+  background-color: var(--bg-tarjeta);
+  border-radius: 16px;
+  border: 1px solid var(--dorado-borde);
+  box-shadow: var(--sombra-suave);
+}
+
+.iconoVacio {
+  color: var(--dorado);
+  margin-bottom: 10px;
+}
+
+.mensajeVacio h3 {
+  font-family: var(--fuente-serif);
+  font-size: 24px;
+  color: var(--texto-oscuro);
+  margin: 0 0 6px 0;
+}
+
+.mensajeVacio p {
+  margin: 0;
+  font-size: 14px;
+}
+
+/* --- Modal Personalizado --- */
+.modalOverlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(61, 53, 38, 0.65);
+  backdrop-filter: blur(3px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 9999;
+  padding: 20px;
+}
+
+.modalCaja {
+  background-color: var(--bg-tarjeta);
+  border: 1px solid var(--dorado-borde);
+  border-radius: 20px;
+  padding: 26px 22px 22px 22px;
+  max-width: 340px;
+  width: 100%;
+  text-align: center;
+  box-shadow: var(--sombra-fuerte);
+}
+
+.modalIcono {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background-color: var(--bg-suave);
+  color: var(--dorado);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 12px auto;
+}
+
+.modalIconoPeligro {
+  background-color: rgba(184, 80, 66, 0.12);
+  color: var(--terracota);
+}
+
+.modalTitulo {
+  font-family: var(--fuente-serif);
+  font-size: 23px;
+  font-weight: 700;
+  color: var(--texto-oscuro);
+  margin: 0 0 8px 0;
+}
+
+.modalMensaje {
+  font-size: 14px;
+  color: var(--texto-suave);
+  line-height: 1.45;
+  margin: 0 0 20px 0;
+}
+
+.modalBotones {
+  display: flex;
+  gap: 10px;
+}
+
+.btnModalCancelar,
+.btnModalConfirmar,
+.btnModalPeligro {
   flex: 1;
-  background-color: #dc3545;
-  color: white;
-  border: none;
-  padding: 12px;
-  border-radius: 8px;
-  font-weight: bold;
+  padding: 11px 14px;
+  border-radius: 10px;
+  font-family: var(--fuente-sans);
+  font-size: 13.5px;
+  font-weight: 600;
   cursor: pointer;
 }
 
-.mensajeVacio {
-  text-align: center;
-  color: #666;
-  padding: 30px 20px;
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+.btnModalCancelar {
+  background-color: var(--bg-suave);
+  color: var(--texto-oscuro);
+  border: 1px solid var(--dorado-borde);
+}
+
+.btnModalConfirmar {
+  background-color: var(--dorado);
+  color: #ffffff;
+  border: none;
+}
+
+.btnModalPeligro {
+  background-color: var(--terracota);
+  color: #ffffff;
+  border: none;
 }

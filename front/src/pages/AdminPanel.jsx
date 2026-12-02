@@ -1,12 +1,28 @@
 import { useState, useEffect } from 'react';
+import {
+  ShieldCheck,
+  Camera,
+  Users,
+  User,
+  Target,
+  Check,
+  X,
+  Crown,
+  UserPlus,
+  UserMinus,
+  AlertTriangle,
+  Sparkles
+} from 'lucide-react';
 import styles from './AdminPanel.module.css';
 
 const AdminPanel = ({ adminActual }) => {
-  const [vistaActiva, setVistaActiva] = useState('fotos'); 
-
+  const [vistaActiva, setVistaActiva] = useState('fotos');
   const [jugadores, setJugadores] = useState([]);
   const [capturas, setCapturas] = useState([]);
   const [cargando, setCargando] = useState(true);
+
+  // Estado para el modal personalizado
+  const [modal, setModal] = useState(null);
 
   useEffect(() => {
     cargarDatos();
@@ -15,15 +31,15 @@ const AdminPanel = ({ adminActual }) => {
   const cargarDatos = async () => {
     setCargando(true);
     try {
-      const resJugadores = await fetch('http://localhost:8080/api/invitados');
+      const resJugadores = await fetch(`${import.meta.env.VITE_API_URL}/api/invitados`);
       const dataJugadores = await resJugadores.json();
       setJugadores(dataJugadores);
 
-      const resCapturas = await fetch('http://localhost:8080/api/capturas/pendientes');
+      const resCapturas = await fetch(`${import.meta.env.VITE_API_URL}/api/capturas/pendientes`);
       const dataCapturas = await resCapturas.json();
       setCapturas(dataCapturas);
     } catch (error) {
-      console.error("Error al cargar datos:", error);
+      console.error('Error al cargar datos:', error);
     } finally {
       setCargando(false);
     }
@@ -32,72 +48,113 @@ const AdminPanel = ({ adminActual }) => {
   const esVideo = (url) => {
     if (!url) return false;
     const extensionesVideo = ['.mp4', '.mov', '.avi', '.webm', '.mkv'];
-    return extensionesVideo.some(ext => url.toLowerCase().includes(ext)) || url.toLowerCase().includes('/video/upload/');
+    return (
+      extensionesVideo.some((ext) => url.toLowerCase().includes(ext)) ||
+      url.toLowerCase().includes('/video/upload/')
+    );
   };
 
   // --- LÓGICA DE AGENTES ---
-  const hacerAdmin = async (id, nombre) => {
-    if (!window.confirm(`¿Ascender a ${nombre} como Administrador?`)) return;
-    try {
-      await fetch(`http://localhost:8080/api/invitados/${id}/admin`, { method: 'PUT' });
-      setJugadores(jugadores.map(j => j.id === id ? { ...j, esAdmin: true } : j));
-    } catch (error) { alert('Hubo un error al dar permisos.'); }
+  const solicitarHacerAdmin = (id, nombre) => {
+    setModal({
+      titulo: 'Ascender a Administrador',
+      mensaje: `¿Querés darle permisos de administrador a ${nombre}?`,
+      textoConfirmar: 'Sí, ascender',
+      esPeligroso: false,
+      onConfirmar: async () => {
+        try {
+          await fetch(`http://localhost:8080/api/invitados/${id}/admin`, { method: 'PUT' });
+          setJugadores((prev) => prev.map((j) => (j.id === id ? { ...j, esAdmin: true } : j)));
+        } catch {
+          alert('Hubo un error al dar permisos.');
+        } finally {
+          setModal(null);
+        }
+      }
+    });
   };
 
-  const quitarAdmin = async (id, nombre) => {
-    if (!window.confirm(`¿Estás seguro de REVOCAR los permisos de ${nombre}?`)) return;
-    try {
-      await fetch(`http://localhost:8080/api/invitados/${id}/quitar-admin`, { method: 'PUT' });
-      setJugadores(jugadores.map(j => j.id === id ? { ...j, esAdmin: false } : j));
-    } catch (error) { alert('Hubo un error al quitar permisos.'); }
+  const solicitarQuitarAdmin = (id, nombre) => {
+    setModal({
+      titulo: 'Revocar permisos',
+      mensaje: `¿Estás seguro de quitarle el rol de administrador a ${nombre}?`,
+      textoConfirmar: 'Quitar permisos',
+      esPeligroso: true,
+      onConfirmar: async () => {
+        try {
+          await fetch(`http://localhost:8080/api/invitados/${id}/quitar-admin`, { method: 'PUT' });
+          setJugadores((prev) => prev.map((j) => (j.id === id ? { ...j, esAdmin: false } : j)));
+        } catch {
+          alert('Hubo un error al quitar permisos.');
+        } finally {
+          setModal(null);
+        }
+      }
+    });
   };
 
   // --- LÓGICA DE FOTOS ---
   const aprobarFoto = async (id) => {
     try {
       await fetch(`http://localhost:8080/api/capturas/${id}/aprobar`, { method: 'PUT' });
-      setCapturas(capturas.filter(c => c.id !== id));
-    } catch (error) {
+      setCapturas((prev) => prev.filter((c) => c.id !== id));
+    } catch {
       alert('Error al aprobar la foto');
     }
   };
 
-  const rechazarFoto = async (id, nombreInvitado) => {
-    if (!window.confirm(`¿Seguro que querés RECHAZAR la foto de ${nombreInvitado}? Se le restarán los puntos por tramposo.`)) return;
-    try {
-      await fetch(`http://localhost:8080/api/capturas/${id}/rechazar`, { method: 'DELETE' });
-      setCapturas(capturas.filter(c => c.id !== id));
-    } catch (error) {
-      alert('Error al rechazar la foto');
-    }
+  const solicitarRechazarFoto = (id, nombreInvitado) => {
+    setModal({
+      titulo: 'Rechazar prueba',
+      mensaje: `¿Seguro que querés rechazar la prueba de ${nombreInvitado}? Se le restarán los puntos y la misión volverá a quedar pendiente.`,
+      textoConfirmar: 'Sí, rechazar',
+      esPeligroso: true,
+      onConfirmar: async () => {
+        try {
+          await fetch(`http://localhost:8080/api/capturas/${id}/rechazar`, { method: 'DELETE' });
+          setCapturas((prev) => prev.filter((c) => c.id !== id));
+        } catch {
+          alert('Error al rechazar la foto');
+        } finally {
+          setModal(null);
+        }
+      }
+    });
   };
 
-  if (cargando) return <p style={{ textAlign: 'center', marginTop: '50px' }}>Cargando base de datos... ⏳</p>;
+  if (cargando) {
+    return <p className={styles.cargando}>Cargando panel de control...</p>;
+  }
 
   return (
     <div className={styles.contenedor}>
-      <h2 className={styles.titulo}>⚙️ Centro de Control</h2>
-      
-      {/* PESTAÑAS DE NAVEGACIÓN */}
+      <h2 className={styles.titulo}>
+        <ShieldCheck size={24} strokeWidth={1.8} className={styles.iconoTitulo} />
+        Centro de Control
+      </h2>
+
+      {/* PESTAÑAS */}
       <div className={styles.tabs}>
-        <button 
+        <button
           className={`${styles.tab} ${vistaActiva === 'fotos' ? styles.tabActivo : ''}`}
           onClick={() => setVistaActiva('fotos')}
         >
-          📸 Fotos ({capturas.length})
+          <Camera size={16} strokeWidth={2} />
+          Fotos ({capturas.length})
         </button>
-        <button 
+        <button
           className={`${styles.tab} ${vistaActiva === 'agentes' ? styles.tabActivo : ''}`}
           onClick={() => setVistaActiva('agentes')}
         >
-          🕵️ Agentes
+          <Users size={16} strokeWidth={2} />
+          Invitados ({jugadores.length})
         </button>
       </div>
 
-      {/* VISTA 1: GESTIÓN DE AGENTES */}
+      {/* VISTA 1: GESTIÓN DE INVITADOS / AGENTES */}
       {vistaActiva === 'agentes' && (
         <div className={styles.tarjeta}>
-          <h3 className={styles.subtitulo}>Gestión de Agentes</h3>
+          <h3 className={styles.subtitulo}>Gestión de Permisos</h3>
           <div className={styles.listaJugadores}>
             {jugadores.map((jugador) => (
               <div key={jugador.id} className={styles.filaJugador}>
@@ -105,7 +162,9 @@ const AdminPanel = ({ adminActual }) => {
                   {jugador.fotoPerfilUrl ? (
                     <img src={jugador.fotoPerfilUrl} alt={jugador.nombre} className={styles.avatar} />
                   ) : (
-                    <div className={styles.avatarVacio}>👤</div>
+                    <div className={styles.avatarVacio}>
+                      <User size={18} strokeWidth={1.75} />
+                    </div>
                   )}
                   <div>
                     <p className={styles.textoNombre}>{jugador.nombre}</p>
@@ -114,13 +173,35 @@ const AdminPanel = ({ adminActual }) => {
                 </div>
 
                 {jugador.id === 1 ? (
-                  <span className={styles.badgeSuperAdmin}>Admin</span>
+                  <span className={styles.badgeSuperAdmin}>
+                    <Crown size={13} strokeWidth={2} />
+                    Super Admin
+                  </span>
                 ) : jugador.esAdmin ? (
-                  <button onClick={() => quitarAdmin(jugador.id, jugador.nombre)} disabled={jugador.id === adminActual.id} className={jugador.id === adminActual.id ? styles.btnDeshabilitado : styles.btnQuitarAdmin}>
-                    {jugador.id === adminActual.id ? 'Tú (Admin)' : 'Quitar ❌'}
+                  <button
+                    onClick={() => solicitarQuitarAdmin(jugador.id, jugador.nombre)}
+                    disabled={jugador.id === adminActual.id}
+                    className={
+                      jugador.id === adminActual.id ? styles.btnDeshabilitado : styles.btnQuitarAdmin
+                    }
+                  >
+                    {jugador.id === adminActual.id ? (
+                      'Tú (Admin)'
+                    ) : (
+                      <>
+                        <UserMinus size={14} strokeWidth={2} />
+                        Quitar
+                      </>
+                    )}
                   </button>
                 ) : (
-                  <button onClick={() => hacerAdmin(jugador.id, jugador.nombre)} className={styles.btnHacerAdmin}>Hacer Admin</button>
+                  <button
+                    onClick={() => solicitarHacerAdmin(jugador.id, jugador.nombre)}
+                    className={styles.btnHacerAdmin}
+                  >
+                    <UserPlus size={14} strokeWidth={2} />
+                    Hacer Admin
+                  </button>
                 )}
               </div>
             ))}
@@ -128,44 +209,56 @@ const AdminPanel = ({ adminActual }) => {
         </div>
       )}
 
-      {/* VISTA 2: VALIDACIÓN DE FOTOS */}
+      {/* VISTA 2: VALIDACIÓN DE FOTOS Y VIDEOS */}
       {vistaActiva === 'fotos' && (
         <div className={styles.gridFotos}>
           {capturas.length === 0 ? (
             <div className={styles.mensajeVacio}>
-              <h3 style={{ margin: '0 0 10px 0' }}>¡Todo al día! 🎉</h3>
-              <p style={{ margin: 0 }}>No hay misiones pendientes de revisión.</p>
+              <Sparkles size={28} strokeWidth={1.6} className={styles.iconoVacio} />
+              <h3>¡Todo al día!</h3>
+              <p>No hay misiones pendientes de revisión.</p>
             </div>
           ) : (
-            capturas.map(captura => (
+            capturas.map((captura) => (
               <div key={captura.id} className={styles.tarjetaFoto}>
                 {esVideo(captura.urlMultimedia) ? (
-                  <video 
-                    src={captura.urlMultimedia} 
-                    className={styles.imagenCaptura} 
-                    controls 
+                  <video
+                    src={captura.urlMultimedia}
+                    className={styles.imagenCaptura}
+                    controls
                     preload="metadata"
                   />
                 ) : (
-                  <img 
-                    src={captura.urlMultimedia} 
-                    alt="Misión a revisar" 
-                    className={styles.imagenCaptura} 
+                  <img
+                    src={captura.urlMultimedia}
+                    alt="Misión a revisar"
+                    className={styles.imagenCaptura}
                   />
                 )}
-                
+
                 <div className={styles.infoCaptura}>
-                  <p className={styles.misionTexto}>🎯 {captura.descripcionMision}</p>
-                  <p className={styles.invitadoTexto}>
-                    📸 Subida por: <strong>{captura.nombreInvitado}</strong>
+                  <p className={styles.misionTexto}>
+                    <Target size={16} strokeWidth={2} className={styles.iconoInline} />
+                    <span>{captura.descripcionMision}</span>
                   </p>
-                  
+                  <p className={styles.invitadoTexto}>
+                    <Camera size={14} strokeWidth={2} className={styles.iconoInlineSuave} />
+                    <span>
+                      Subida por: <strong>{captura.nombreInvitado}</strong>
+                    </span>
+                  </p>
+
                   <div className={styles.accionesFoto}>
                     <button onClick={() => aprobarFoto(captura.id)} className={styles.btnAprobar}>
-                      Aprobar ✅
+                      <Check size={16} strokeWidth={2.5} />
+                      Aprobar
                     </button>
-                    <button onClick={() => rechazarFoto(captura.id, captura.nombreInvitado)} className={styles.btnRechazar}>
-                      Rechazar ❌
+                    <button
+                      onClick={() => solicitarRechazarFoto(captura.id, captura.nombreInvitado)}
+                      className={styles.btnRechazar}
+                    >
+                      <X size={16} strokeWidth={2.5} />
+                      Rechazar
                     </button>
                   </div>
                 </div>
@@ -175,6 +268,29 @@ const AdminPanel = ({ adminActual }) => {
         </div>
       )}
 
+      {/* MODAL DE CONFIRMACIÓN */}
+      {modal && (
+        <div className={styles.modalOverlay} onClick={() => setModal(null)}>
+          <div className={styles.modalCaja} onClick={(e) => e.stopPropagation()}>
+            <div className={`${styles.modalIcono} ${modal.esPeligroso ? styles.modalIconoPeligro : ''}`}>
+              <AlertTriangle size={24} strokeWidth={1.8} />
+            </div>
+            <h3 className={styles.modalTitulo}>{modal.titulo}</h3>
+            <p className={styles.modalMensaje}>{modal.mensaje}</p>
+            <div className={styles.modalBotones}>
+              <button className={styles.btnModalCancelar} onClick={() => setModal(null)}>
+                Cancelar
+              </button>
+              <button
+                className={modal.esPeligroso ? styles.btnModalPeligro : styles.btnModalConfirmar}
+                onClick={modal.onConfirmar}
+              >
+                {modal.textoConfirmar}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

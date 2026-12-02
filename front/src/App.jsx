@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Routes, Route, useNavigate, Navigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Routes, Route, useNavigate, Navigate, useLocation } from 'react-router-dom';
+import { Sparkles, LogOut, User } from 'lucide-react';
 import Login from './pages/Login';
 import Ranking from './pages/Ranking';
 import AdminPanel from './pages/AdminPanel';
@@ -14,6 +15,7 @@ function App() {
   });
 
   const navigate = useNavigate();
+  const location = useLocation();
 
   const manejarLogin = (datos) => {
     setInvitado(datos);
@@ -32,6 +34,21 @@ function App() {
     localStorage.setItem('invitadoBoda', JSON.stringify(invitadoActualizado));
   };
 
+  useEffect(() => {
+    if (!invitado?.id) return;
+
+    fetch(`http://localhost:8080/api/invitados/${invitado.id}`)
+      .then((res) => {
+        if (!res.ok) throw new Error('No se pudo sincronizar');
+        return res.json();
+      })
+      .then((datosFrescos) => {
+        setInvitado(datosFrescos);
+        localStorage.setItem('invitadoBoda', JSON.stringify(datosFrescos));
+      })
+      .catch((err) => console.error('Error al sincronizar perfil:', err));
+  }, [invitado?.id, location.pathname]);
+
   if (!invitado) {
     return <Login alCompletarLogin={manejarLogin} />;
   }
@@ -44,15 +61,15 @@ function App() {
           {invitado.fotoPerfilUrl ? (
             <img src={invitado.fotoPerfilUrl} alt="Perfil" className="avatar-header" />
           ) : (
-            <span className="avatar-placeholder">👤</span>
+            <span className="avatar-placeholder"><User size={22} strokeWidth={1.75}/></span>
           )}
           <div>
             <h3 className="nombre-header">{invitado.nombre}</h3>
-            <p className="puntos-header">⭐ {invitado.puntosTotales} Puntos</p>
+            <p className="puntos-header"><Sparkles size={14} strokeWidth={2}/> {invitado.puntosTotales} Puntos</p>
           </div>
         </div>
         
-        <button onClick={cerrarSesion} className="btn-salir">Salir</button>
+        <button onClick={cerrarSesion} className="btn-salir"><LogOut size={14} strokeWidth={2}/> Salir</button>
       </header>
 
       <Routes>

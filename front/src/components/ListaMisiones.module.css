@@ -1,81 +1,197 @@
-/* ListaMisiones.module.css */
 .contenedor {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.tarjeta {
-  border: 1px solid #e0e0e0;
-  padding: 15px;
-  border-radius: 12px;
+/* --- Barra de Progreso --- */
+.progresoContainer {
+  background-color: var(--bg-tarjeta);
+  padding: 14px 16px;
+  border-radius: 16px;
+  margin-bottom: 6px;
+  border: 1px solid var(--dorado-borde);
+  box-shadow: var(--sombra-suave);
+}
+
+.progresoHeader {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background-color: white;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-  transition: all 0.3s ease;
+  font-size: 13px;
+  color: var(--texto-suave);
+  margin-bottom: 10px;
 }
 
-/* Estilo que se aplica solo cuando la misión ya se cumplió */
+.progresoHeader strong {
+  color: var(--dorado-oscuro);
+  font-weight: 700;
+}
+
+.barraFondo {
+  width: 100%;
+  height: 8px;
+  background-color: var(--bg-suave);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.barraRelleno {
+  height: 100%;
+  background: linear-gradient(90deg, var(--dorado-claro), var(--dorado));
+  border-radius: 999px;
+  transition: width 0.5s ease;
+}
+
+/* --- Tarjetas de Misión --- */
+.tarjeta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  background-color: var(--bg-tarjeta);
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--dorado-borde);
+  box-shadow: var(--sombra-suave);
+  transition: transform 0.2s ease;
+}
+
 .tarjetaCompletada {
-  background-color: #f8f9fa;
-  border-color: #c3e6cb;
-  opacity: 0.8;
+  background-color: #FAF9F5;
+  border-color: rgba(94, 122, 98, 0.25);
+  box-shadow: none;
+  opacity: 0.85;
 }
 
 .infoMision {
-  display: flex;
-  align-items: center;
-  gap: 15px;
   flex: 1;
 }
 
 .descripcion {
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 500;
-  color: #333;
+  color: var(--texto-oscuro);
+  line-height: 1.4;
 }
 
 .descripcionCompletada {
-  color: #28a745;
+  color: var(--salvia);
   text-decoration: line-through;
+  text-decoration-color: rgba(94, 122, 98, 0.5);
 }
 
+/* --- Acciones y Botones --- */
 .acciones {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .puntos {
-  background-color: #f0f0f0;
-  padding: 4px 8px;
-  border-radius: 12px;
-  font-size: 13px;
-  font-weight: bold;
-  color: #555;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--dorado-oscuro);
+  background-color: var(--bg-suave);
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--dorado-borde);
 }
 
 .botonLabel {
-  background-color: #007BFF;
-  color: white;
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: bold;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background-color: var(--dorado);
+  color: #ffffff;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
-  display: inline-block;
-  text-align: center;
+  transition: background-color 0.2s ease, transform 0.1s ease;
+  user-select: none;
+}
+
+.botonLabel:active {
+  transform: scale(0.97);
+}
+
+.botonLabel:hover {
+  background-color: var(--dorado-oscuro);
 }
 
 .botonCargando {
-  background-color: #ccc;
-  cursor: not-allowed;
+  background-color: var(--dorado-claro);
+  cursor: wait;
 }
 
 .botonCompletado {
-  background-color: #28a745;
+  background-color: var(--salvia-claro);
+  color: var(--salvia);
+  border: 1px solid rgba(94, 122, 98, 0.3);
   cursor: default;
+}
+
+.botonCompletado:hover {
+  background-color: var(--salvia-claro);
+}
+
+/* --- Overlay de Subida --- */
+.overlaySubida {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(61, 53, 38, 0.65);
+  backdrop-filter: blur(3px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 9999;
+  padding: 20px;
+}
+
+.cajaSubida {
+  background-color: var(--bg-tarjeta);
+  padding: 28px 24px;
+  border-radius: 20px;
+  border: 1px solid var(--dorado-borde);
+  text-align: center;
+  max-width: 300px;
+  width: 100%;
+  box-shadow: var(--sombra-fuerte);
+}
+
+.cajaSubida h3 {
+  margin: 14px 0 6px 0;
+  font-family: var(--fuente-serif);
+  font-size: 22px;
+  color: var(--texto-oscuro);
+}
+
+.cajaSubida p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--texto-suave);
+}
+
+.spinner {
+  width: 38px;
+  height: 38px;
+  border: 3px solid var(--bg-suave);
+  border-top: 3px solid var(--dorado);
+  border-radius: 50%;
+  margin: 0 auto;
+  animation: girar 0.8s linear infinite;
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
 }

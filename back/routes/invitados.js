@@ -71,6 +71,17 @@ router.get('/ranking', async (req, res) => {
   }
 });
 
+// GET /api/invitados/:id 
+router.get('/:id', async (req, res) => {
+  try {
+    const [rows] = await pool.query('SELECT * FROM invitado WHERE id = ?', [req.params.id]);
+    if (rows.length === 0) return res.status(404).json({ error: 'Invitado no encontrado' });
+    res.json(mapInvitado(rows[0]));
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // PUT /api/invitados/:id/admin
 router.put('/:id/admin', async (req, res) => {
   try {

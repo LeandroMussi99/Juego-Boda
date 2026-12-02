@@ -1,4 +1,31 @@
-/* 1. RESETEO GLOBAL Y FONDO */
+/* =========================================
+   1. VARIABLES DE LA BODA (PALOMA & THIAGO)
+   ========================================= */
+:root {
+  --bg-papel: #F6F3EA;
+  --bg-tarjeta: #FFFFFF;
+  --bg-suave: #EFEADF;
+  --dorado: #9A8548;
+  --dorado-oscuro: #7D6B36;
+  --dorado-claro: #C4B27E;
+  --dorado-borde: rgba(154, 133, 72, 0.24);
+  --salvia: #5E7A62;
+  --salvia-claro: #EBF1EC;
+  --terracota: #B85042;
+  --texto-oscuro: #3D3526;
+  --texto-suave: #7A705C;
+
+  --fuente-script: 'Great Vibes', cursive;
+  --fuente-serif: 'Cormorant Garamond', Georgia, serif;
+  --fuente-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+
+  --sombra-suave: 0 4px 20px rgba(61, 53, 38, 0.06);
+  --sombra-fuerte: 0 10px 30px rgba(61, 53, 38, 0.12);
+}
+
+/* =========================================
+   2. RESETEO GLOBAL Y TEXTURA DE PAPEL
+   ========================================= */
 * {
   box-sizing: border-box;
   margin: 0;
@@ -6,52 +33,63 @@
 }
 
 body {
-  background-color: #f4f7f6; /* Gris muy clarito para que resalten las tarjetas blancas */
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  color: #333;
+  background-color: var(--bg-papel);
+  background-image: radial-gradient(rgba(154, 133, 72, 0.08) 1px, transparent 0);
+  background-size: 24px 24px;
+  font-family: var(--fuente-sans);
+  color: var(--texto-oscuro);
+  -webkit-font-smoothing: antialiased;
 }
 
-/* 2. ESTRUCTURA PRINCIPAL DE LA APP */
+/* =========================================
+   3. ESTRUCTURA PRINCIPAL DE LA APP
+   ========================================= */
 .app-container {
   max-width: 500px;
   margin: 0 auto;
   min-height: 100vh;
-  padding: 15px;
-  padding-bottom: 90px;
+  padding: 16px;
+  padding-bottom: 96px;
 }
 
-/* 3. CABECERA (HEADER) */
+/* =========================================
+   4. CABECERA (HEADER)
+   ========================================= */
 .app-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background-color: #ffffff;
-  padding: 15px;
-  border-radius: 12px;
+  background-color: var(--bg-tarjeta);
+  padding: 12px 16px;
+  border-radius: 16px;
   margin-bottom: 20px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.05); 
+  border: 1px solid var(--dorado-borde);
+  box-shadow: var(--sombra-suave);
 }
 
 .perfil-info {
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 12px;
 }
 
 .avatar-header {
-  width: 45px;
-  height: 45px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid #007BFF;
+  border: 2px solid var(--dorado);
+  padding: 2px;
+  background-color: var(--bg-tarjeta);
 }
 
 .avatar-placeholder {
-  font-size: 30px;
-  background-color: #eee;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
-  width: 45px;
-  height: 45px;
+  background-color: var(--bg-suave);
+  border: 1.5px solid var(--dorado-borde);
+  color: var(--dorado);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -59,29 +97,41 @@ body {
 
 .nombre-header {
   margin: 0;
-  color: #333;
-  font-size: 18px;
+  color: var(--texto-oscuro);
+  font-family: var(--fuente-serif);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.1;
 }
 
 .puntos-header {
-  margin: 0;
-  color: #28a745;
-  font-weight: bold;
-  font-size: 14px;
+  margin: 3px 0 0 0;
+  color: var(--dorado-oscuro);
+  font-weight: 600;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .btn-salir {
-  background: none;
-  border: 1px solid #dc3545;
-  color: #dc3545;
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-weight: bold;
+  background: transparent;
+  border: 1px solid rgba(184, 80, 66, 0.35);
+  color: var(--terracota);
+  padding: 7px 12px;
+  border-radius: 10px;
+  font-family: var(--fuente-sans);
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.2s ease;
 }
 
 .btn-salir:hover {
-  background-color: #dc3545;
-  color: white;
+  background-color: var(--terracota);
+  color: #ffffff;
+  border-color: var(--terracota);
 }
