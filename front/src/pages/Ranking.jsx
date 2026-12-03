@@ -1,31 +1,56 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Trophy, Medal, User, RefreshCw, X } from 'lucide-react';
 import { apiFetch, optimizarUrlCloudinary } from '../services/api';
 import styles from './Ranking.module.css';
 
-const Ranking = () => {
+const Ranking = ({ invitadoId }) => {
   const [ranking, setRanking] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState(null);
   const [fotoAmpliada, setFotoAmpliada] = useState(null);
 
-  const cargarRanking = async () => {
-    setCargando(true);
-    setErrorCarga(null);
+  const cargarRanking = useCallback(async (silencioso = false) => {
+    if (!silencioso) {
+      setCargando(true);
+      setErrorCarga(null);
+    }
     try {
       const data = await apiFetch('/api/invitados/ranking');
       setRanking(Array.isArray(data) ? data : []);
+      setErrorCarga(null);
     } catch (err) {
       console.error('Error al cargar ranking:', err);
-      setErrorCarga(err.message || 'No pudimos cargar el ranking.');
+      if (!silencioso) {
+        setErrorCarga(err.message || 'No pudimos cargar el ranking.');
+      }
     } finally {
-      setCargando(false);
+      if (!silencioso) {
+        setCargando(false);
+      }
     }
-  };
+  }, []);
 
   useEffect(() => {
-    cargarRanking();
-  }, []);
+    cargarRanking(false);
+
+    const intervalo = setInterval(() => {
+      if (!document.hidden) {
+        cargarRanking(true);
+      }
+    }, 15000);
+
+    const alVolverAPestana = () => {
+      if (!document.hidden) {
+        cargarRanking(true);
+      }
+    };
+    document.addEventListener('visibilitychange', alVolverAPestana);
+
+    return () => {
+      clearInterval(intervalo);
+      document.removeEventListener('visibilitychange', alVolverAPestana);
+    };
+  }, [cargarRanking]);
 
   if (cargando) {
     return <p className={styles.mensajeVacio}>Cargando posiciones...</p>;
@@ -36,7 +61,7 @@ const Ranking = () => {
       <div className={styles.mensajeVacio}>
         <p>{errorCarga}</p>
         <button
-          onClick={cargarRanking}
+          onClick={() => cargarRanking(false)}
           style={{
             marginTop: 12,
             padding: '8px 16px',
@@ -66,17 +91,24 @@ const Ranking = () => {
 
   return (
     <div className={styles.contenedor}>
-      <h2 className={styles.titulo}>
-        <Trophy size={24} strokeWidth={1.8} className={styles.iconoTitulo} />
-        Top Espías
-      </h2>
+      <div className={styles.encabezado}>
+        <h2 className={styles.titulo}>
+          <Trophy size={24} strokeWidth={1.8} className={styles.iconoTitulo} />
+          Top Espías
+        </h2>
+        <span className={styles.badgeVivo}>
+          <span className={styles.puntoVivo} />
+          En vivo
+        </span>
+      </div>
 
       {ranking.length === 0 ? (
-        <p className={styles.mensajeVacio}>Todavía no hay puntos registrados.</p>
+        <p className={styles.mensajeVacio}>Todavía no hay puntos registrados. ¡Sé el primero en sumar!</p>
       ) : (
         <div className={styles.lista}>
           {ranking.map((jugador, index) => {
             const esPodio = index < 3;
+            const esVos = jugador.id === invitadoId;
             const clasePodio =
               index === 0 ? styles.primero :
               index === 1 ? styles.segundo :
@@ -85,7 +117,7 @@ const Ranking = () => {
             return (
               <div
                 key={jugador.id || index}
-                className={`${styles.tarjeta} ${esPodio ? styles.tarjetaPodio : ''} ${clasePodio}`}
+                className={`${styles.tarjeta} ${esPodio ? styles.tarjetaPodio : ''} ${clasePodio} ${esVos ? styles.tarjetaVos : ''}`}
               >
                 <div className={styles.izquierda}>
                   <div className={styles.posicion}>{renderPosicion(index)}</div>
@@ -108,7 +140,10 @@ const Ranking = () => {
                     </div>
                   )}
 
-                  <span className={styles.nombre}>{jugador.nombre}</span>
+                  <span className={styles.nombre}>
+                    {jugador.nombre}
+                    {esVos && <span className={styles.badgeVos}>Vos</span>}
+                  </span>
                 </div>
 
                 <span className={styles.puntos}>{jugador.puntos} pts</span>

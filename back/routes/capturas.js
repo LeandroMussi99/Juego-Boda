@@ -123,6 +123,30 @@ router.get('/aprobadas', requireAuth, requireAdmin, async (req, res) => {
   }
 });
 
+// GET /api/capturas/muro (Público - últimas 40 aprobadas)
+router.get('/muro', async (req, res) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT 
+        c.id,
+        c.url_multimedia AS urlMultimedia,
+        i.nombre AS nombreInvitado,
+        i.foto_perfil_url AS fotoPerfilUrl,
+        m.descripcion AS descripcionMision
+      FROM captura c
+      JOIN invitado i ON c.invitado_id = i.id
+      JOIN mision m ON c.mision_id = m.id
+      WHERE c.estado_validacion = 'APROBADA'
+      ORDER BY c.id DESC
+      LIMIT 40
+    `);
+    res.json(rows);
+  } catch (error) {
+    console.error('Error en GET /muro:', error);
+    res.status(500).json({ error: 'Error al cargar el muro de fotos.' });
+  }
+});
+
 // PUT /api/capturas/:id/aprobar (Solo Admin)
 router.put('/:id/aprobar', requireAuth, requireAdmin, async (req, res) => {
   try {

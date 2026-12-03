@@ -87,6 +87,7 @@ router.get('/ranking', async (req, res) => {
     const [rows] = await pool.query(`
       SELECT id, nombre, puntos_totales AS puntos, foto_perfil_url AS fotoPerfilUrl
       FROM invitado
+      WHERE puntos_totales > 0
       ORDER BY puntos_totales DESC, ultima_mision_completada ASC
       LIMIT 10
     `);
