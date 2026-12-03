@@ -97,7 +97,7 @@ const Ranking = () => {
                       className={`${styles.avatar} ${styles.avatarClickeable}`}
                       onClick={() =>
                         setFotoAmpliada({
-                          url: optimizarUrlCloudinary(jugador.fotoPerfilUrl, { ancho: 1000 }),
+                          url: optimizarUrlCloudinary(jugador.fotoPerfilUrl, { ancho: 600 }),
                           nombre: jugador.nombre
                         })
                       }

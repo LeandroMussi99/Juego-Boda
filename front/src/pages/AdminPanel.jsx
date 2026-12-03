@@ -157,9 +157,7 @@ const AdminPanel = ({ adminActual }) => {
             alt="Misión a revisar"
             loading="lazy"
             className={`${styles.imagenCaptura} ${styles.imagenClickeable}`}
-            onClick={() =>
-              setFotoAmpliada(optimizarUrlCloudinary(captura.urlMultimedia, { ancho: 1600 }))
-            }
+            onClick={() => setFotoAmpliada(urlOptimizada)}
           />
         )}
 
