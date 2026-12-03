@@ -2,12 +2,12 @@ import { useState, useEffect } from 'react';
 import {
   ShieldCheck,
   Camera,
+  CheckCircle2,
   Users,
   User,
   Target,
   Check,
   X,
-  Crown,
   UserPlus,
   UserMinus,
   AlertTriangle,
@@ -21,6 +21,7 @@ const AdminPanel = ({ adminActual }) => {
   const [vistaActiva, setVistaActiva] = useState('fotos');
   const [jugadores, setJugadores] = useState([]);
   const [capturas, setCapturas] = useState([]);
+  const [aprobadas, setAprobadas] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState(null);
 
@@ -35,12 +36,14 @@ const AdminPanel = ({ adminActual }) => {
     setCargando(true);
     setErrorCarga(null);
     try {
-      const [dataJugadores, dataCapturas] = await Promise.all([
+      const [dataJugadores, dataCapturas, dataAprobadas] = await Promise.all([
         apiFetch('/api/invitados'),
-        apiFetch('/api/capturas/pendientes')
+        apiFetch('/api/capturas/pendientes'),
+        apiFetch('/api/capturas/aprobadas')
       ]);
       setJugadores(Array.isArray(dataJugadores) ? dataJugadores : []);
       setCapturas(Array.isArray(dataCapturas) ? dataCapturas : []);
+      setAprobadas(Array.isArray(dataAprobadas) ? dataAprobadas : []);
     } catch (error) {
       console.error('Error al cargar datos:', error);
       setErrorCarga(error.message || 'No se pudieron cargar los datos.');
@@ -98,32 +101,98 @@ const AdminPanel = ({ adminActual }) => {
   };
 
   // --- LÓGICA DE FOTOS ---
-  const aprobarFoto = async (id) => {
+  const aprobarFoto = async (captura) => {
     try {
-      await apiFetch(`/api/capturas/${id}/aprobar`, { method: 'PUT' });
-      setCapturas((prev) => prev.filter((c) => c.id !== id));
+      await apiFetch(`/api/capturas/${captura.id}/aprobar`, { method: 'PUT' });
+      setCapturas((prev) => prev.filter((c) => c.id !== captura.id));
+      setAprobadas((prev) => [captura, ...prev]);
     } catch (err) {
       alert(err.message || 'Error al aprobar la foto');
     }
   };
 
-  const solicitarRechazarFoto = (id, nombreInvitado) => {
+  const solicitarRechazarFoto = (id, nombreInvitado, desdeAprobadas = false) => {
     setModal({
-      titulo: 'Rechazar prueba',
-      mensaje: `¿Seguro que querés rechazar la prueba de ${nombreInvitado}? Se le restarán los puntos y la misión volverá a quedar pendiente.`,
-      textoConfirmar: 'Sí, rechazar',
+      titulo: desdeAprobadas ? 'Eliminar foto aprobada' : 'Rechazar prueba',
+      mensaje: `¿Seguro que querés eliminar la prueba de ${nombreInvitado}? Se le restarán los puntos y la misión volverá a quedar pendiente.`,
+      textoConfirmar: 'Sí, eliminar',
       esPeligroso: true,
       onConfirmar: async () => {
         try {
           await apiFetch(`/api/capturas/${id}/rechazar`, { method: 'DELETE' });
-          setCapturas((prev) => prev.filter((c) => c.id !== id));
+          if (desdeAprobadas) {
+            setAprobadas((prev) => prev.filter((c) => c.id !== id));
+          } else {
+            setCapturas((prev) => prev.filter((c) => c.id !== id));
+          }
         } catch (err) {
-          alert(err.message || 'Error al rechazar la foto');
+          alert(err.message || 'Error al eliminar la foto');
         } finally {
           setModal(null);
         }
       }
     });
+  };
+
+  const renderTarjetaCaptura = (captura, esAprobada = false) => {
+    const video = esVideo(captura.urlMultimedia);
+    const urlOptimizada = optimizarUrlCloudinary(captura.urlMultimedia, {
+      esVideo: video,
+      ancho: video ? null : 800
+    });
+
+    return (
+      <div key={captura.id} className={styles.tarjetaFoto}>
+        {video ? (
+          <video
+            src={urlOptimizada}
+            className={styles.imagenCaptura}
+            controls
+            playsInline
+            preload="metadata"
+          />
+        ) : (
+          <img
+            src={urlOptimizada}
+            alt="Misión a revisar"
+            loading="lazy"
+            className={`${styles.imagenCaptura} ${styles.imagenClickeable}`}
+            onClick={() =>
+              setFotoAmpliada(optimizarUrlCloudinary(captura.urlMultimedia, { ancho: 1600 }))
+            }
+          />
+        )}
+
+        <div className={styles.infoCaptura}>
+          <p className={styles.misionTexto}>
+            <Target size={16} strokeWidth={2} className={styles.iconoInline} />
+            <span>{captura.descripcionMision}</span>
+          </p>
+          <p className={styles.invitadoTexto}>
+            <Camera size={14} strokeWidth={2} className={styles.iconoInlineSuave} />
+            <span>
+              Subida por: <strong>{captura.nombreInvitado}</strong>
+            </span>
+          </p>
+
+          <div className={styles.accionesFoto}>
+            {!esAprobada && (
+              <button onClick={() => aprobarFoto(captura)} className={styles.btnAprobar}>
+                <Check size={16} strokeWidth={2.5} />
+                Aprobar
+              </button>
+            )}
+            <button
+              onClick={() => solicitarRechazarFoto(captura.id, captura.nombreInvitado, esAprobada)}
+              className={styles.btnRechazar}
+            >
+              <X size={16} strokeWidth={2.5} />
+              {esAprobada ? 'Eliminar' : 'Rechazar'}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   };
 
   if (cargando) {
@@ -156,19 +225,56 @@ const AdminPanel = ({ adminActual }) => {
           className={`${styles.tab} ${vistaActiva === 'fotos' ? styles.tabActivo : ''}`}
           onClick={() => setVistaActiva('fotos')}
         >
-          <Camera size={16} strokeWidth={2} />
-          Fotos ({capturas.length})
+          <Camera size={15} strokeWidth={2} />
+          Pend. ({capturas.length})
+        </button>
+        <button
+          className={`${styles.tab} ${vistaActiva === 'aprobadas' ? styles.tabActivo : ''}`}
+          onClick={() => setVistaActiva('aprobadas')}
+        >
+          <CheckCircle2 size={15} strokeWidth={2} />
+          Aprob. ({aprobadas.length})
         </button>
         <button
           className={`${styles.tab} ${vistaActiva === 'agentes' ? styles.tabActivo : ''}`}
           onClick={() => setVistaActiva('agentes')}
         >
-          <Users size={16} strokeWidth={2} />
-          Invitados ({jugadores.length})
+          <Users size={15} strokeWidth={2} />
+          Gente ({jugadores.length})
         </button>
       </div>
 
-      {/* VISTA 1: GESTIÓN DE INVITADOS / AGENTES */}
+      {/* VISTA 1: PENDIENTES */}
+      {vistaActiva === 'fotos' && (
+        <div className={styles.gridFotos}>
+          {capturas.length === 0 ? (
+            <div className={styles.mensajeVacio}>
+              <Sparkles size={28} strokeWidth={1.6} className={styles.iconoVacio} />
+              <h3>¡Todo al día!</h3>
+              <p>No hay misiones pendientes de revisión.</p>
+            </div>
+          ) : (
+            capturas.map((captura) => renderTarjetaCaptura(captura, false))
+          )}
+        </div>
+      )}
+
+      {/* VISTA 2: APROBADAS */}
+      {vistaActiva === 'aprobadas' && (
+        <div className={styles.gridFotos}>
+          {aprobadas.length === 0 ? (
+            <div className={styles.mensajeVacio}>
+              <Camera size={28} strokeWidth={1.6} className={styles.iconoVacio} />
+              <h3>Sin fotos aprobadas</h3>
+              <p>Las pruebas que apruebes van a aparecer acá.</p>
+            </div>
+          ) : (
+            aprobadas.map((captura) => renderTarjetaCaptura(captura, true))
+          )}
+        </div>
+      )}
+
+      {/* VISTA 3: GESTIÓN DE INVITADOS */}
       {vistaActiva === 'agentes' && (
         <div className={styles.tarjeta}>
           <h3 className={styles.subtitulo}>Gestión de Permisos</h3>
@@ -193,12 +299,7 @@ const AdminPanel = ({ adminActual }) => {
                   </div>
                 </div>
 
-                {jugador.id === 1 ? (
-                  <span className={styles.badgeSuperAdmin}>
-                    <Crown size={13} strokeWidth={2} />
-                    Super Admin
-                  </span>
-                ) : jugador.esAdmin ? (
+                {jugador.esAdmin ? (
                   <button
                     onClick={() => solicitarQuitarAdmin(jugador.id, jugador.nombre)}
                     disabled={jugador.id === adminActual.id}
@@ -227,80 +328,6 @@ const AdminPanel = ({ adminActual }) => {
               </div>
             ))}
           </div>
-        </div>
-      )}
-
-      {/* VISTA 2: VALIDACIÓN DE FOTOS Y VIDEOS */}
-      {vistaActiva === 'fotos' && (
-        <div className={styles.gridFotos}>
-          {capturas.length === 0 ? (
-            <div className={styles.mensajeVacio}>
-              <Sparkles size={28} strokeWidth={1.6} className={styles.iconoVacio} />
-              <h3>¡Todo al día!</h3>
-              <p>No hay misiones pendientes de revisión.</p>
-            </div>
-          ) : (
-            capturas.map((captura) => {
-              const video = esVideo(captura.urlMultimedia);
-              const urlOptimizada = optimizarUrlCloudinary(captura.urlMultimedia, {
-                esVideo: video,
-                ancho: video ? null : 800
-              });
-
-              return (
-                <div key={captura.id} className={styles.tarjetaFoto}>
-                  {video ? (
-                    <video
-                      src={urlOptimizada}
-                      className={styles.imagenCaptura}
-                      controls
-                      playsInline
-                      preload="metadata"
-                    />
-                  ) : (
-                    <img
-                      src={urlOptimizada}
-                      alt="Misión a revisar"
-                      loading="lazy"
-                      className={`${styles.imagenCaptura} ${styles.imagenClickeable}`}
-                      onClick={() =>
-                        setFotoAmpliada(
-                          optimizarUrlCloudinary(captura.urlMultimedia, { ancho: 1600 })
-                        )
-                      }
-                    />
-                  )}
-
-                  <div className={styles.infoCaptura}>
-                    <p className={styles.misionTexto}>
-                      <Target size={16} strokeWidth={2} className={styles.iconoInline} />
-                      <span>{captura.descripcionMision}</span>
-                    </p>
-                    <p className={styles.invitadoTexto}>
-                      <Camera size={14} strokeWidth={2} className={styles.iconoInlineSuave} />
-                      <span>
-                        Subida por: <strong>{captura.nombreInvitado}</strong>
-                      </span>
-                    </p>
-
-                    <div className={styles.accionesFoto}>
-                      <button onClick={() => aprobarFoto(captura.id)} className={styles.btnAprobar}>
-                        <Check size={16} strokeWidth={2.5} />
-                        Aprobar
-                      </button>
-                      <button
-                        onClick={() => solicitarRechazarFoto(captura.id, captura.nombreInvitado)}
-                        className={styles.btnRechazar}
-                      >
-                        <X size={16} strokeWidth={2.5} />
-                        Rechazar
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })
-          )}
         </div>
       )}
 

@@ -132,10 +132,8 @@ router.put('/:id/admin', requireAuth, requireAdmin, async (req, res) => {
 router.put('/:id/quitar-admin', requireAuth, requireAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id);
-    const superAdminId = Number(process.env.SUPER_ADMIN_ID) || 6;
-
-    if (id === superAdminId) {
-      return res.status(403).json({ error: 'No se puede degradar al Super Admin.' });
+    if (id === req.invitado.id) {
+      return res.status(400).json({ error: 'No podés quitarte el permiso de administrador a vos mismo.' });
     }
     await pool.query('UPDATE invitado SET es_admin = false WHERE id = ?', [id]);
     const [rows] = await pool.query('SELECT * FROM invitado WHERE id = ?', [id]);
