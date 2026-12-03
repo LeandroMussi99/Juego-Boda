@@ -11,8 +11,10 @@ import {
   UserPlus,
   UserMinus,
   AlertTriangle,
-  Sparkles
+  Sparkles,
+  RefreshCw
 } from 'lucide-react';
+import { apiFetch, optimizarUrlCloudinary } from '../services/api';
 import styles from './AdminPanel.module.css';
 
 const AdminPanel = ({ adminActual }) => {
@@ -20,9 +22,10 @@ const AdminPanel = ({ adminActual }) => {
   const [jugadores, setJugadores] = useState([]);
   const [capturas, setCapturas] = useState([]);
   const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState(null);
 
-  // Estado para el modal personalizado
   const [modal, setModal] = useState(null);
+  const [fotoAmpliada, setFotoAmpliada] = useState(null);
 
   useEffect(() => {
     cargarDatos();
@@ -30,16 +33,17 @@ const AdminPanel = ({ adminActual }) => {
 
   const cargarDatos = async () => {
     setCargando(true);
+    setErrorCarga(null);
     try {
-      const resJugadores = await fetch(`${import.meta.env.VITE_API_URL}/api/invitados`);
-      const dataJugadores = await resJugadores.json();
-      setJugadores(dataJugadores);
-
-      const resCapturas = await fetch(`${import.meta.env.VITE_API_URL}/api/capturas/pendientes`);
-      const dataCapturas = await resCapturas.json();
-      setCapturas(dataCapturas);
+      const [dataJugadores, dataCapturas] = await Promise.all([
+        apiFetch('/api/invitados'),
+        apiFetch('/api/capturas/pendientes')
+      ]);
+      setJugadores(Array.isArray(dataJugadores) ? dataJugadores : []);
+      setCapturas(Array.isArray(dataCapturas) ? dataCapturas : []);
     } catch (error) {
       console.error('Error al cargar datos:', error);
+      setErrorCarga(error.message || 'No se pudieron cargar los datos.');
     } finally {
       setCargando(false);
     }
@@ -63,10 +67,10 @@ const AdminPanel = ({ adminActual }) => {
       esPeligroso: false,
       onConfirmar: async () => {
         try {
-          await fetch(`http://localhost:8080/api/invitados/${id}/admin`, { method: 'PUT' });
+          await apiFetch(`/api/invitados/${id}/admin`, { method: 'PUT' });
           setJugadores((prev) => prev.map((j) => (j.id === id ? { ...j, esAdmin: true } : j)));
-        } catch {
-          alert('Hubo un error al dar permisos.');
+        } catch (err) {
+          alert(err.message || 'Hubo un error al dar permisos.');
         } finally {
           setModal(null);
         }
@@ -82,10 +86,10 @@ const AdminPanel = ({ adminActual }) => {
       esPeligroso: true,
       onConfirmar: async () => {
         try {
-          await fetch(`http://localhost:8080/api/invitados/${id}/quitar-admin`, { method: 'PUT' });
+          await apiFetch(`/api/invitados/${id}/quitar-admin`, { method: 'PUT' });
           setJugadores((prev) => prev.map((j) => (j.id === id ? { ...j, esAdmin: false } : j)));
-        } catch {
-          alert('Hubo un error al quitar permisos.');
+        } catch (err) {
+          alert(err.message || 'Hubo un error al quitar permisos.');
         } finally {
           setModal(null);
         }
@@ -96,10 +100,10 @@ const AdminPanel = ({ adminActual }) => {
   // --- LÓGICA DE FOTOS ---
   const aprobarFoto = async (id) => {
     try {
-      await fetch(`http://localhost:8080/api/capturas/${id}/aprobar`, { method: 'PUT' });
+      await apiFetch(`/api/capturas/${id}/aprobar`, { method: 'PUT' });
       setCapturas((prev) => prev.filter((c) => c.id !== id));
-    } catch {
-      alert('Error al aprobar la foto');
+    } catch (err) {
+      alert(err.message || 'Error al aprobar la foto');
     }
   };
 
@@ -111,10 +115,10 @@ const AdminPanel = ({ adminActual }) => {
       esPeligroso: true,
       onConfirmar: async () => {
         try {
-          await fetch(`http://localhost:8080/api/capturas/${id}/rechazar`, { method: 'DELETE' });
+          await apiFetch(`/api/capturas/${id}/rechazar`, { method: 'DELETE' });
           setCapturas((prev) => prev.filter((c) => c.id !== id));
-        } catch {
-          alert('Error al rechazar la foto');
+        } catch (err) {
+          alert(err.message || 'Error al rechazar la foto');
         } finally {
           setModal(null);
         }
@@ -124,6 +128,19 @@ const AdminPanel = ({ adminActual }) => {
 
   if (cargando) {
     return <p className={styles.cargando}>Cargando panel de control...</p>;
+  }
+
+  if (errorCarga) {
+    return (
+      <div className={styles.mensajeVacio}>
+        <AlertTriangle size={28} strokeWidth={1.6} className={styles.iconoVacio} />
+        <h3>No pudimos cargar el panel</h3>
+        <p>{errorCarga}</p>
+        <button onClick={cargarDatos} className={styles.btnReintentar}>
+          <RefreshCw size={15} /> Reintentar
+        </button>
+      </div>
+    );
   }
 
   return (
@@ -160,7 +177,11 @@ const AdminPanel = ({ adminActual }) => {
               <div key={jugador.id} className={styles.filaJugador}>
                 <div className={styles.infoPerfil}>
                   {jugador.fotoPerfilUrl ? (
-                    <img src={jugador.fotoPerfilUrl} alt={jugador.nombre} className={styles.avatar} />
+                    <img
+                      src={optimizarUrlCloudinary(jugador.fotoPerfilUrl, { ancho: 120 })}
+                      alt={jugador.nombre}
+                      className={styles.avatar}
+                    />
                   ) : (
                     <div className={styles.avatarVacio}>
                       <User size={18} strokeWidth={1.75} />
@@ -219,51 +240,66 @@ const AdminPanel = ({ adminActual }) => {
               <p>No hay misiones pendientes de revisión.</p>
             </div>
           ) : (
-            capturas.map((captura) => (
-              <div key={captura.id} className={styles.tarjetaFoto}>
-                {esVideo(captura.urlMultimedia) ? (
-                  <video
-                    src={captura.urlMultimedia}
-                    className={styles.imagenCaptura}
-                    controls
-                    preload="metadata"
-                  />
-                ) : (
-                  <img
-                    src={captura.urlMultimedia}
-                    alt="Misión a revisar"
-                    className={styles.imagenCaptura}
-                  />
-                )}
+            capturas.map((captura) => {
+              const video = esVideo(captura.urlMultimedia);
+              const urlOptimizada = optimizarUrlCloudinary(captura.urlMultimedia, {
+                esVideo: video,
+                ancho: video ? null : 800
+              });
 
-                <div className={styles.infoCaptura}>
-                  <p className={styles.misionTexto}>
-                    <Target size={16} strokeWidth={2} className={styles.iconoInline} />
-                    <span>{captura.descripcionMision}</span>
-                  </p>
-                  <p className={styles.invitadoTexto}>
-                    <Camera size={14} strokeWidth={2} className={styles.iconoInlineSuave} />
-                    <span>
-                      Subida por: <strong>{captura.nombreInvitado}</strong>
-                    </span>
-                  </p>
+              return (
+                <div key={captura.id} className={styles.tarjetaFoto}>
+                  {video ? (
+                    <video
+                      src={urlOptimizada}
+                      className={styles.imagenCaptura}
+                      controls
+                      playsInline
+                      preload="metadata"
+                    />
+                  ) : (
+                    <img
+                      src={urlOptimizada}
+                      alt="Misión a revisar"
+                      loading="lazy"
+                      className={`${styles.imagenCaptura} ${styles.imagenClickeable}`}
+                      onClick={() =>
+                        setFotoAmpliada(
+                          optimizarUrlCloudinary(captura.urlMultimedia, { ancho: 1600 })
+                        )
+                      }
+                    />
+                  )}
 
-                  <div className={styles.accionesFoto}>
-                    <button onClick={() => aprobarFoto(captura.id)} className={styles.btnAprobar}>
-                      <Check size={16} strokeWidth={2.5} />
-                      Aprobar
-                    </button>
-                    <button
-                      onClick={() => solicitarRechazarFoto(captura.id, captura.nombreInvitado)}
-                      className={styles.btnRechazar}
-                    >
-                      <X size={16} strokeWidth={2.5} />
-                      Rechazar
-                    </button>
+                  <div className={styles.infoCaptura}>
+                    <p className={styles.misionTexto}>
+                      <Target size={16} strokeWidth={2} className={styles.iconoInline} />
+                      <span>{captura.descripcionMision}</span>
+                    </p>
+                    <p className={styles.invitadoTexto}>
+                      <Camera size={14} strokeWidth={2} className={styles.iconoInlineSuave} />
+                      <span>
+                        Subida por: <strong>{captura.nombreInvitado}</strong>
+                      </span>
+                    </p>
+
+                    <div className={styles.accionesFoto}>
+                      <button onClick={() => aprobarFoto(captura.id)} className={styles.btnAprobar}>
+                        <Check size={16} strokeWidth={2.5} />
+                        Aprobar
+                      </button>
+                      <button
+                        onClick={() => solicitarRechazarFoto(captura.id, captura.nombreInvitado)}
+                        className={styles.btnRechazar}
+                      >
+                        <X size={16} strokeWidth={2.5} />
+                        Rechazar
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       )}
@@ -289,6 +325,26 @@ const AdminPanel = ({ adminActual }) => {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* VISOR DE FOTO EN PANTALLA COMPLETA */}
+      {fotoAmpliada && (
+        <div className={styles.lightboxOverlay} onClick={() => setFotoAmpliada(null)}>
+          <button
+            type="button"
+            className={styles.lightboxCerrar}
+            onClick={() => setFotoAmpliada(null)}
+            aria-label="Cerrar imagen"
+          >
+            <X size={24} />
+          </button>
+          <img
+            src={fotoAmpliada}
+            alt="Vista completa"
+            className={styles.lightboxImagen}
+            onClick={(e) => e.stopPropagation()}
+          />
         </div>
       )}
     </div>

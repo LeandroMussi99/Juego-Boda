@@ -1,26 +1,59 @@
 import { useState, useEffect } from 'react';
-import { Trophy, Medal, User } from 'lucide-react';
+import { Trophy, Medal, User, RefreshCw } from 'lucide-react';
+import { apiFetch, optimizarUrlCloudinary } from '../services/api';
 import styles from './Ranking.module.css';
 
 const Ranking = () => {
   const [ranking, setRanking] = useState([]);
   const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState(null);
+
+  const cargarRanking = async () => {
+    setCargando(true);
+    setErrorCarga(null);
+    try {
+      const data = await apiFetch('/api/invitados/ranking');
+      setRanking(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error('Error al cargar ranking:', err);
+      setErrorCarga(err.message || 'No pudimos cargar el ranking.');
+    } finally {
+      setCargando(false);
+    }
+  };
 
   useEffect(() => {
-    fetch(`${import.meta.env.VITE_API_URL}/api/invitados/ranking`)
-      .then((res) => res.json())
-      .then((data) => {
-        setRanking(data);
-        setCargando(false);
-      })
-      .catch((err) => {
-        console.error('Error al cargar ranking:', err);
-        setCargando(false);
-      });
+    cargarRanking();
   }, []);
 
   if (cargando) {
     return <p className={styles.mensajeVacio}>Cargando posiciones...</p>;
+  }
+
+  if (errorCarga) {
+    return (
+      <div className={styles.mensajeVacio}>
+        <p>{errorCarga}</p>
+        <button
+          onClick={cargarRanking}
+          style={{
+            marginTop: 12,
+            padding: '8px 16px',
+            borderRadius: 10,
+            border: 'none',
+            backgroundColor: 'var(--dorado)',
+            color: '#fff',
+            fontWeight: 600,
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6
+          }}
+        >
+          <RefreshCw size={15} /> Reintentar
+        </button>
+      </div>
+    );
   }
 
   const renderPosicion = (index) => {
@@ -50,7 +83,7 @@ const Ranking = () => {
 
             return (
               <div
-                key={index}
+                key={jugador.id || index}
                 className={`${styles.tarjeta} ${esPodio ? styles.tarjetaPodio : ''} ${clasePodio}`}
               >
                 <div className={styles.izquierda}>
@@ -58,7 +91,7 @@ const Ranking = () => {
 
                   {jugador.fotoPerfilUrl ? (
                     <img
-                      src={jugador.fotoPerfilUrl}
+                      src={optimizarUrlCloudinary(jugador.fotoPerfilUrl, { ancho: 120 })}
                       alt={jugador.nombre}
                       className={styles.avatar}
                     />

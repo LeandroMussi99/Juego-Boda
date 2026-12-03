@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { Camera, User, Loader2, Heart, Sparkles } from 'lucide-react';
+import { apiFetch, storage, optimizarUrlCloudinary } from '../services/api';
 import styles from './Login.module.css';
 
 const Login = ({ alCompletarLogin }) => {
-  const datosGuardados = JSON.parse(localStorage.getItem('datosRecordadosBoda')) || null;
+  const [datosIniciales] = useState(() => storage.get('datosRecordadosBoda'));
 
-  const [nombre, setNombre] = useState(datosGuardados?.nombre || '');
-  const [numeroMesa, setNumeroMesa] = useState(datosGuardados?.numeroMesa || '');
-  const [recordar, setRecordar] = useState(Boolean(datosGuardados));
-  const [fotoUrl, setFotoUrl] = useState(datosGuardados?.fotoPerfilUrl || '');
+  const [nombre, setNombre] = useState(datosIniciales?.nombre || '');
+  const [numeroMesa, setNumeroMesa] = useState(datosIniciales?.numeroMesa || '');
+  const [recordar, setRecordar] = useState(Boolean(datosIniciales));
+  const [fotoUrl, setFotoUrl] = useState(datosIniciales?.fotoPerfilUrl || '');
 
   const [subiendoFoto, setSubiendoFoto] = useState(false);
   const [cargando, setCargando] = useState(false);
@@ -35,7 +36,7 @@ const Login = ({ alCompletarLogin }) => {
       const dataCloudinary = await resCloudinary.json();
       setFotoUrl(dataCloudinary.secure_url);
     } catch {
-      alert('Hubo un error al subir la foto. Podés intentar de nuevo o entrar sin foto.');
+      alert('No se pudo subir la selfie. Podés intentar de nuevo o entrar sin foto.');
     } finally {
       setSubiendoFoto(false);
     }
@@ -48,37 +49,29 @@ const Login = ({ alCompletarLogin }) => {
     setCargando(true);
 
     try {
-      const respuesta = await fetch(`${import.meta.env.VITE_API_URL}/api/invitados/login`, {
+      const datosInvitado = await apiFetch('/api/invitados/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           nombre: nombre.trim(),
-          numeroMesa: parseInt(numeroMesa),
+          numeroMesa: parseInt(numeroMesa, 10),
           fotoPerfilUrl: fotoUrl
         })
       });
 
-      if (!respuesta.ok) throw new Error('Error al conectar');
-
-      const datosInvitado = await respuesta.json();
-
       if (recordar) {
-        localStorage.setItem(
-          'datosRecordadosBoda',
-          JSON.stringify({
-            nombre: nombre.trim(),
-            numeroMesa,
-            fotoPerfilUrl: datosInvitado.fotoPerfilUrl || ''
-          })
-        );
+        storage.set('datosRecordadosBoda', {
+          nombre: nombre.trim(),
+          numeroMesa,
+          fotoPerfilUrl: datosInvitado.fotoPerfilUrl || ''
+        });
       } else {
-        localStorage.removeItem('datosRecordadosBoda');
+        storage.remove('datosRecordadosBoda');
       }
 
       alCompletarLogin(datosInvitado);
     } catch (error) {
-      console.error('Error al conectarse con el servidor:', error);
-      alert('Hubo un error al intentar ingresar. Revisá que el servidor esté corriendo.');
+      console.error('Error al ingresar:', error);
+      alert(error.message || 'No pudimos conectarnos. Esperá unos segundos e intentá de nuevo.');
     } finally {
       setCargando(false);
     }
@@ -103,7 +96,11 @@ const Login = ({ alCompletarLogin }) => {
         {/* Selfie / Avatar */}
         <div className={styles.fotoContainer}>
           {fotoUrl ? (
-            <img src={fotoUrl} alt="Tu selfie" className={styles.fotoPreview} />
+            <img
+              src={optimizarUrlCloudinary(fotoUrl, { ancho: 200 })}
+              alt="Tu selfie"
+              className={styles.fotoPreview}
+            />
           ) : (
             <div className={styles.avatarVacio}>
               <User size={38} strokeWidth={1.4} />

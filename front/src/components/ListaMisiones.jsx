@@ -1,29 +1,37 @@
 import { useState, useEffect } from 'react';
-import { Camera, Video, Image as ImageIcon, Check, Loader2, X } from 'lucide-react';
+import { Camera, Video, Image as ImageIcon, Check, Loader2, X, RefreshCw } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { apiFetch } from '../services/api';
 import styles from './ListaMisiones.module.css';
 
 const ListaMisiones = ({ invitadoId, onMisionCompletada }) => {
   const [misiones, setMisiones] = useState([]);
   const [cargandoMisiones, setCargandoMisiones] = useState(true);
+  const [errorCarga, setErrorCarga] = useState(null);
   const [misionCargando, setMisionCargando] = useState(null);
   const [misionesCompletadas, setMisionesCompletadas] = useState([]);
   const [misionSeleccionada, setMisionSeleccionada] = useState(null);
 
+  const cargarMisiones = async () => {
+    setCargandoMisiones(true);
+    setErrorCarga(null);
+    try {
+      const [datosMisiones, datosCompletadas] = await Promise.all([
+        apiFetch('/api/misiones'),
+        apiFetch(`/api/capturas/completadas/${invitadoId}`)
+      ]);
+      setMisiones(Array.isArray(datosMisiones) ? datosMisiones : []);
+      setMisionesCompletadas(Array.isArray(datosCompletadas) ? datosCompletadas : []);
+    } catch (err) {
+      console.error('Error al cargar misiones:', err);
+      setErrorCarga(err.message || 'No pudimos cargar las misiones.');
+    } finally {
+      setCargandoMisiones(false);
+    }
+  };
+
   useEffect(() => {
-    Promise.all([
-      fetch(`${import.meta.env.VITE_API_URL}/api/misiones`).then(res => res.json()),
-      fetch(`${import.meta.env.VITE_API_URL}/api/capturas/completadas/${invitadoId}`).then(res => res.json())
-    ])
-      .then(([datosMisiones, datosCompletadas]) => {
-        setMisiones(datosMisiones);
-        setMisionesCompletadas(datosCompletadas);
-        setCargandoMisiones(false);
-      })
-      .catch((err) => {
-        console.error('Error al cargar datos:', err);
-        setCargandoMisiones(false);
-      });
+    cargarMisiones();
   }, [invitadoId]);
 
   const manejarSubida = async (e, misionId, puntosMision) => {
@@ -38,32 +46,29 @@ const ListaMisiones = ({ invitadoId, onMisionCompletada }) => {
       formData.append('file', archivo);
       formData.append('upload_preset', import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET);
 
-      const resCloudinary = await fetch(`https://api.cloudinary.com/v1_1/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/auto/upload`, {
-        method: 'POST',
-        body: formData,
-      });
+      const resCloudinary = await fetch(
+        `https://api.cloudinary.com/v1_1/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/auto/upload`,
+        {
+          method: 'POST',
+          body: formData
+        }
+      );
 
       if (!resCloudinary.ok) {
         throw new Error('No se pudo subir el archivo. Revisá tu señal e intentá de nuevo.');
       }
       const dataCloudinary = await resCloudinary.json();
 
-      const resBackend = await fetch(`${import.meta.env.VITE_API_URL}/api/capturas`, {
+      await apiFetch('/api/capturas', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          invitadoId: invitadoId,
-          misionId: misionId,
+          invitadoId,
+          misionId,
           urlMultimedia: dataCloudinary.secure_url
         })
       });
 
-      if (!resBackend.ok) {
-        const errorText = await resBackend.text();
-        throw new Error(errorText);
-      }
-
-      setMisionesCompletadas([...misionesCompletadas, misionId]);
+      setMisionesCompletadas((prev) => (prev.includes(misionId) ? prev : [...prev, misionId]));
       onMisionCompletada(puntosMision);
 
       confetti({
@@ -72,18 +77,47 @@ const ListaMisiones = ({ invitadoId, onMisionCompletada }) => {
         origin: { y: 0.75 },
         colors: ['#9A8548', '#C4B27E', '#F6F3EA', '#5E7A62']
       });
-
     } catch (error) {
-      alert(`Error: ${error.message}`);
+      if (error.status === 409 || error.status === 400) {
+        setMisionesCompletadas((prev) => (prev.includes(misionId) ? prev : [...prev, misionId]));
+      }
+      alert(error.message || 'Hubo un error al subir la prueba.');
     } finally {
       setMisionCargando(null);
       e.target.value = null;
     }
   };
 
-  if (cargandoMisiones) return <p style={{ textAlign: 'center' }}>Cargando misiones secretas...</p>;
+  if (cargandoMisiones) {
+    return <p style={{ textAlign: 'center' }}>Cargando misiones secretas...</p>;
+  }
 
-  // 1. Calculamos progreso y ordenamos (pendientes arriba, completadas abajo)
+  if (errorCarga) {
+    return (
+      <div style={{ textAlign: 'center', marginTop: 24 }}>
+        <p>{errorCarga}</p>
+        <button
+          onClick={cargarMisiones}
+          style={{
+            marginTop: 12,
+            padding: '8px 16px',
+            borderRadius: 10,
+            border: 'none',
+            backgroundColor: 'var(--dorado)',
+            color: '#fff',
+            fontWeight: 600,
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6
+          }}
+        >
+          <RefreshCw size={15} /> Reintentar
+        </button>
+      </div>
+    );
+  }
+
   const totalMisiones = misiones.length;
   const cantidadCompletadas = misionesCompletadas.length;
   const porcentaje = totalMisiones > 0 ? Math.round((cantidadCompletadas / totalMisiones) * 100) : 0;
@@ -165,7 +199,7 @@ const ListaMisiones = ({ invitadoId, onMisionCompletada }) => {
         </div>
       )}
 
-      {/* 2. Barra de progreso */}
+      {/* Barra de progreso */}
       <div className={styles.progresoContainer}>
         <div className={styles.progresoHeader}>
           <span>Tu progreso</span>
@@ -176,7 +210,7 @@ const ListaMisiones = ({ invitadoId, onMisionCompletada }) => {
         </div>
       </div>
 
-      {/* 3. Lista de misiones */}
+      {/* Lista de misiones */}
       {misionesOrdenadas.map((mision) => {
         const estaCargando = misionCargando === mision.id;
         const estaCompletada = misionesCompletadas.includes(mision.id);

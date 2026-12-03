@@ -6,47 +6,49 @@ import Ranking from './pages/Ranking';
 import AdminPanel from './pages/AdminPanel';
 import ListaMisiones from './components/ListaMisiones';
 import MenuNavegacion from './components/MenuNavegacion';
+import { apiFetch, storage, optimizarUrlCloudinary } from './services/api';
 import './App.css';
 
 function App() {
-  const [invitado, setInvitado] = useState(() => {
-    const invitadoGuardado = localStorage.getItem('invitadoBoda');
-    return invitadoGuardado ? JSON.parse(invitadoGuardado) : null;
-  });
+  const [invitado, setInvitado] = useState(() => storage.get('invitadoBoda'));
 
   const navigate = useNavigate();
   const location = useLocation();
 
   const manejarLogin = (datos) => {
     setInvitado(datos);
-    localStorage.setItem('invitadoBoda', JSON.stringify(datos));
+    storage.set('invitadoBoda', datos);
   };
 
   const cerrarSesion = () => {
-    localStorage.removeItem('invitadoBoda');
+    storage.remove('invitadoBoda');
     setInvitado(null);
-    navigate('/'); 
+    navigate('/');
   };
 
   const sumarPuntos = (puntosGanados) => {
-    const invitadoActualizado = { ...invitado, puntosTotales: invitado.puntosTotales + puntosGanados };
-    setInvitado(invitadoActualizado);
-    localStorage.setItem('invitadoBoda', JSON.stringify(invitadoActualizado));
+    setInvitado((prev) => {
+      if (!prev) return prev;
+      const actualizado = { ...prev, puntosTotales: prev.puntosTotales + puntosGanados };
+      storage.set('invitadoBoda', actualizado);
+      return actualizado;
+    });
   };
 
   useEffect(() => {
     if (!invitado?.id) return;
 
-    fetch(`${import.meta.env.VITE_API_URL}/api/invitados/${invitado.id}`)
-      .then((res) => {
-        if (!res.ok) throw new Error('No se pudo sincronizar');
-        return res.json();
-      })
+    apiFetch(`/api/invitados/${invitado.id}`)
       .then((datosFrescos) => {
         setInvitado(datosFrescos);
-        localStorage.setItem('invitadoBoda', JSON.stringify(datosFrescos));
+        storage.set('invitadoBoda', datosFrescos);
       })
-      .catch((err) => console.error('Error al sincronizar perfil:', err));
+      .catch((err) => {
+        console.error('Error al sincronizar perfil:', err);
+        if (err.status === 404) {
+          cerrarSesion();
+        }
+      });
   }, [invitado?.id, location.pathname]);
 
   if (!invitado) {
@@ -55,21 +57,30 @@ function App() {
 
   return (
     <div className="app-container">
-      
       <header className="app-header">
         <div className="perfil-info">
           {invitado.fotoPerfilUrl ? (
-            <img src={invitado.fotoPerfilUrl} alt="Perfil" className="avatar-header" />
+            <img
+              src={optimizarUrlCloudinary(invitado.fotoPerfilUrl, { ancho: 120 })}
+              alt="Perfil"
+              className="avatar-header"
+            />
           ) : (
-            <span className="avatar-placeholder"><User size={22} strokeWidth={1.75}/></span>
+            <span className="avatar-placeholder">
+              <User size={22} strokeWidth={1.75} />
+            </span>
           )}
           <div>
             <h3 className="nombre-header">{invitado.nombre}</h3>
-            <p className="puntos-header"><Sparkles size={14} strokeWidth={2}/> {invitado.puntosTotales} Puntos</p>
+            <p className="puntos-header">
+              <Sparkles size={14} strokeWidth={2} /> {invitado.puntosTotales} Puntos
+            </p>
           </div>
         </div>
-        
-        <button onClick={cerrarSesion} className="btn-salir"><LogOut size={14} strokeWidth={2}/> Salir</button>
+
+        <button onClick={cerrarSesion} className="btn-salir">
+          <LogOut size={14} strokeWidth={2} /> Salir
+        </button>
       </header>
 
       <Routes>
@@ -78,9 +89,8 @@ function App() {
         {invitado.esAdmin && <Route path="/admin" element={<AdminPanel adminActual={invitado} />} />}
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
-      
+
       <MenuNavegacion esAdmin={invitado.esAdmin} />
-      
     </div>
   );
 }
