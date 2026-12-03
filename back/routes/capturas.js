@@ -5,49 +5,56 @@ const router = Router();
 
 // POST /api/capturas
 router.post('/', async (req, res) => {
-  const { invitadoId, misionId, urlMultimedia } = req.body;
-  const conn = await pool.getConnection();
+  const { invitadoId, misionId, urlMultimedia } = req.body || {};
 
+  if (!invitadoId || !misionId || !urlMultimedia) {
+    return res.status(400).json({ error: 'Faltan datos obligatorios para guardar la captura.' });
+  }
+
+  let conn;
   try {
+    conn = await pool.getConnection();
     await conn.beginTransaction();
 
-    // 1. Regla anti-trampas
-    const [existe] = await conn.query(
-      'SELECT id FROM captura WHERE invitado_id = ? AND mision_id = ?',
-      [invitadoId, misionId]
-    );
-    if (existe.length > 0) {
-      await conn.rollback();
-      return res.status(400).json({ error: 'Ya completaste esta misión.' });
-    }
-
-    // 2. Buscar puntos de la misión
+    // 1. Buscar puntos de la misión
     const [misiones] = await conn.query('SELECT puntos FROM mision WHERE id = ?', [misionId]);
     if (misiones.length === 0) {
       await conn.rollback();
-      return res.status(404).json({ error: 'Misión no encontrada' });
+      return res.status(404).json({ error: 'Misión no encontrada.' });
     }
     const puntos = misiones[0].puntos;
 
-    // 3. Guardar captura como PENDIENTE
+    // 2. Insertar directo en la tabla captura
     const [result] = await conn.query(
-      'INSERT INTO captura (invitado_id, mision_id, url_multimedia, estado_validacion) VALUES (?, ?, ?, "PENDIENTE")',
-      [invitadoId, misionId, urlMultimedia]
+      'INSERT INTO captura (invitado_id, mision_id, url_multimedia, estado_validacion) VALUES (?, ?, ?, ?)',
+      [invitadoId, misionId, urlMultimedia, 'PENDIENTE']
     );
 
-    // 4. Sumar puntos y actualizar hora de desempate
+    // 3. Sumar puntos y actualizar hora de desempate
     await conn.query(
       'UPDATE invitado SET puntos_totales = puntos_totales + ?, ultima_mision_completada = NOW() WHERE id = ?',
       [puntos, invitadoId]
     );
 
     await conn.commit();
-    res.json({ id: result.insertId, invitadoId, misionId, urlMultimedia, estadoValidacion: 'PENDIENTE' });
+    res.json({
+      id: result.insertId,
+      invitadoId,
+      misionId,
+      urlMultimedia,
+      estadoValidacion: 'PENDIENTE'
+    });
   } catch (error) {
-    await conn.rollback();
-    res.status(500).json({ error: error.message });
+    if (conn) {
+      await conn.rollback().catch(() => {});
+    }
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'Ya completaste esta misión.' });
+    }
+    console.error('Error en POST /api/capturas:', error);
+    res.status(500).json({ error: 'No se pudo guardar la captura. Intentá de nuevo.' });
   } finally {
-    conn.release();
+    if (conn) conn.release();
   }
 });
 
@@ -60,7 +67,8 @@ router.get('/completadas/:invitadoId', async (req, res) => {
     );
     res.json(rows.map((r) => r.mision_id));
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    console.error('Error en GET /completadas:', error);
+    res.status(500).json({ error: 'Error al cargar misiones completadas.' });
   }
 });
 
@@ -78,56 +86,70 @@ router.get('/pendientes', async (req, res) => {
       JOIN invitado i ON c.invitado_id = i.id
       JOIN mision m ON c.mision_id = m.id
       WHERE c.estado_validacion = 'PENDIENTE'
+      ORDER BY c.id DESC
     `);
     res.json(rows);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    console.error('Error en GET /pendientes:', error);
+    res.status(500).json({ error: 'Error al cargar capturas pendientes.' });
   }
 });
 
 // PUT /api/capturas/:id/aprobar
 router.put('/:id/aprobar', async (req, res) => {
   try {
-    await pool.query('UPDATE captura SET estado_validacion = "APROBADA" WHERE id = ?', [req.params.id]);
-    res.sendStatus(200);
+    const [result] = await pool.query(
+      'UPDATE captura SET estado_validacion = ? WHERE id = ?',
+      ['APROBADA', req.params.id]
+    );
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Captura no encontrada.' });
+    }
+    res.json({ ok: true });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    console.error('Error en PUT /aprobar:', error);
+    res.status(500).json({ error: 'Error al aprobar la captura.' });
   }
 });
 
 // DELETE /api/capturas/:id/rechazar
 router.delete('/:id/rechazar', async (req, res) => {
-  const conn = await pool.getConnection();
+  let conn;
   try {
+    conn = await pool.getConnection();
     await conn.beginTransaction();
 
-    const [rows] = await conn.query(`
-      SELECT c.invitado_id, m.puntos
-      FROM captura c
-      JOIN mision m ON c.mision_id = m.id
-      WHERE c.id = ?
-    `, [req.params.id]);
+    const [rows] = await conn.query(
+      `SELECT c.invitado_id, m.puntos
+       FROM captura c
+       JOIN mision m ON c.mision_id = m.id
+       WHERE c.id = ?`,
+      [req.params.id]
+    );
 
     if (rows.length === 0) {
       await conn.rollback();
-      return res.status(404).json({ error: 'Captura no encontrada' });
+      return res.status(404).json({ error: 'Captura no encontrada.' });
     }
 
     const { invitado_id, puntos } = rows[0];
 
     await conn.query(
-      'UPDATE invitado SET puntos_totales = puntos_totales - ? WHERE id = ?',
+      'UPDATE invitado SET puntos_totales = GREATEST(puntos_totales - ?, 0) WHERE id = ?',
       [puntos, invitado_id]
     );
     await conn.query('DELETE FROM captura WHERE id = ?', [req.params.id]);
 
     await conn.commit();
-    res.sendStatus(200);
+    res.json({ ok: true });
   } catch (error) {
-    await conn.rollback();
-    res.status(500).json({ error: error.message });
+    if (conn) {
+      await conn.rollback().catch(() => {});
+    }
+    console.error('Error en DELETE /rechazar:', error);
+    res.status(500).json({ error: 'Error al rechazar la captura.' });
   } finally {
-    conn.release();
+    if (conn) conn.release();
   }
 });
 
