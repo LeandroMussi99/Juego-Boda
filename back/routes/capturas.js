@@ -1,14 +1,22 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
+import { requireAuth, requireAdmin } from '../middleware/auth.js';
 
 const router = Router();
 
-// POST /api/capturas
-router.post('/', async (req, res) => {
-  const { invitadoId, misionId, urlMultimedia } = req.body || {};
+const esUrlCloudinaryValida = (url) =>
+  typeof url === 'string' && url.startsWith('https://res.cloudinary.com/');
 
-  if (!invitadoId || !misionId || !urlMultimedia) {
+// POST /api/capturas (Autenticado)
+router.post('/', requireAuth, async (req, res) => {
+  const { misionId, urlMultimedia } = req.body || {};
+  const invitadoId = req.invitado.id;
+
+  if (!misionId || !urlMultimedia) {
     return res.status(400).json({ error: 'Faltan datos obligatorios para guardar la captura.' });
+  }
+  if (!esUrlCloudinaryValida(urlMultimedia)) {
+    return res.status(400).json({ error: 'La URL del archivo no es válida.' });
   }
 
   let conn;
@@ -16,7 +24,6 @@ router.post('/', async (req, res) => {
     conn = await pool.getConnection();
     await conn.beginTransaction();
 
-    // 1. Buscar puntos de la misión
     const [misiones] = await conn.query('SELECT puntos FROM mision WHERE id = ?', [misionId]);
     if (misiones.length === 0) {
       await conn.rollback();
@@ -24,13 +31,11 @@ router.post('/', async (req, res) => {
     }
     const puntos = misiones[0].puntos;
 
-    // 2. Insertar directo en la tabla captura
     const [result] = await conn.query(
       'INSERT INTO captura (invitado_id, mision_id, url_multimedia, estado_validacion) VALUES (?, ?, ?, ?)',
       [invitadoId, misionId, urlMultimedia, 'PENDIENTE']
     );
 
-    // 3. Sumar puntos y actualizar hora de desempate
     await conn.query(
       'UPDATE invitado SET puntos_totales = puntos_totales + ?, ultima_mision_completada = NOW() WHERE id = ?',
       [puntos, invitadoId]
@@ -58,12 +63,12 @@ router.post('/', async (req, res) => {
   }
 });
 
-// GET /api/capturas/completadas/:invitadoId
-router.get('/completadas/:invitadoId', async (req, res) => {
+// GET /api/capturas/completadas/:invitadoId (Autenticado)
+router.get('/completadas/:invitadoId', requireAuth, async (req, res) => {
   try {
     const [rows] = await pool.query(
       'SELECT mision_id FROM captura WHERE invitado_id = ?',
-      [req.params.invitadoId]
+      [req.invitado.id]
     );
     res.json(rows.map((r) => r.mision_id));
   } catch (error) {
@@ -72,8 +77,8 @@ router.get('/completadas/:invitadoId', async (req, res) => {
   }
 });
 
-// GET /api/capturas/pendientes
-router.get('/pendientes', async (req, res) => {
+// GET /api/capturas/pendientes (Solo Admin)
+router.get('/pendientes', requireAuth, requireAdmin, async (req, res) => {
   try {
     const [rows] = await pool.query(`
       SELECT 
@@ -95,8 +100,31 @@ router.get('/pendientes', async (req, res) => {
   }
 });
 
-// PUT /api/capturas/:id/aprobar
-router.put('/:id/aprobar', async (req, res) => {
+// GET /api/capturas/aprobadas (Solo Admin)
+router.get('/aprobadas', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT 
+        c.id,
+        c.url_multimedia AS urlMultimedia,
+        i.nombre AS nombreInvitado,
+        m.descripcion AS descripcionMision,
+        m.puntos AS puntosMision
+      FROM captura c
+      JOIN invitado i ON c.invitado_id = i.id
+      JOIN mision m ON c.mision_id = m.id
+      WHERE c.estado_validacion = 'APROBADA'
+      ORDER BY c.id DESC
+    `);
+    res.json(rows);
+  } catch (error) {
+    console.error('Error en GET /aprobadas:', error);
+    res.status(500).json({ error: 'Error al cargar capturas aprobadas.' });
+  }
+});
+
+// PUT /api/capturas/:id/aprobar (Solo Admin)
+router.put('/:id/aprobar', requireAuth, requireAdmin, async (req, res) => {
   try {
     const [result] = await pool.query(
       'UPDATE captura SET estado_validacion = ? WHERE id = ?',
@@ -112,8 +140,8 @@ router.put('/:id/aprobar', async (req, res) => {
   }
 });
 
-// DELETE /api/capturas/:id/rechazar
-router.delete('/:id/rechazar', async (req, res) => {
+// DELETE /api/capturas/:id/rechazar (Solo Admin)
+router.delete('/:id/rechazar', requireAuth, requireAdmin, async (req, res) => {
   let conn;
   try {
     conn = await pool.getConnection();

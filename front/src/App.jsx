@@ -36,19 +36,22 @@ function App() {
   };
 
   useEffect(() => {
-    if (!invitado?.id) return;
+  if (!invitado?.id) return;
 
-    apiFetch(`/api/invitados/${invitado.id}`)
-      .then((datosFrescos) => {
-        setInvitado(datosFrescos);
-        storage.set('invitadoBoda', datosFrescos);
-      })
-      .catch((err) => {
-        console.error('Error al sincronizar perfil:', err);
-        if (err.status === 404) {
-          cerrarSesion();
-        }
+  apiFetch(`/api/invitados/${invitado.id}`)
+    .then((datosFrescos) => {
+      setInvitado((prev) => {
+        const actualizado = { ...datosFrescos, token: prev?.token };
+        storage.set('invitadoBoda', actualizado);
+        return actualizado;
       });
+    })
+    .catch((err) => {
+      console.error('Error al sincronizar perfil:', err);
+      if (err.status === 404 || err.status === 401) {
+        cerrarSesion();
+      }
+    });
   }, [invitado?.id, location.pathname]);
 
   if (!invitado) {
