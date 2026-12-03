@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Trophy, Medal, User, RefreshCw } from 'lucide-react';
+import { Trophy, Medal, User, RefreshCw, X } from 'lucide-react';
 import { apiFetch, optimizarUrlCloudinary } from '../services/api';
 import styles from './Ranking.module.css';
 
@@ -7,6 +7,7 @@ const Ranking = () => {
   const [ranking, setRanking] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState(null);
+  const [fotoAmpliada, setFotoAmpliada] = useState(null);
 
   const cargarRanking = async () => {
     setCargando(true);
@@ -93,7 +94,13 @@ const Ranking = () => {
                     <img
                       src={optimizarUrlCloudinary(jugador.fotoPerfilUrl, { ancho: 120 })}
                       alt={jugador.nombre}
-                      className={styles.avatar}
+                      className={`${styles.avatar} ${styles.avatarClickeable}`}
+                      onClick={() =>
+                        setFotoAmpliada({
+                          url: optimizarUrlCloudinary(jugador.fotoPerfilUrl, { ancho: 1000 }),
+                          nombre: jugador.nombre
+                        })
+                      }
                     />
                   ) : (
                     <div className={styles.avatarPlaceholder}>
@@ -108,6 +115,28 @@ const Ranking = () => {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Visor de foto de perfil en pantalla completa */}
+      {fotoAmpliada && (
+        <div className={styles.lightboxOverlay} onClick={() => setFotoAmpliada(null)}>
+          <button
+            type="button"
+            className={styles.lightboxCerrar}
+            onClick={() => setFotoAmpliada(null)}
+            aria-label="Cerrar imagen"
+          >
+            <X size={24} />
+          </button>
+          <div className={styles.lightboxContenido} onClick={(e) => e.stopPropagation()}>
+            <img
+              src={fotoAmpliada.url}
+              alt={fotoAmpliada.nombre}
+              className={styles.lightboxImagen}
+            />
+            <p className={styles.lightboxNombre}>{fotoAmpliada.nombre}</p>
+          </div>
         </div>
       )}
     </div>

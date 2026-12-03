@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Camera, Video, Image as ImageIcon, Check, Loader2, X, RefreshCw } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { apiFetch } from '../services/api';
+import { validarArchivo, comprimirImagen } from '../services/media';
 import styles from './ListaMisiones.module.css';
 
 const ListaMisiones = ({ invitadoId, onMisionCompletada }) => {
@@ -9,8 +10,12 @@ const ListaMisiones = ({ invitadoId, onMisionCompletada }) => {
   const [cargandoMisiones, setCargandoMisiones] = useState(true);
   const [errorCarga, setErrorCarga] = useState(null);
   const [misionCargando, setMisionCargando] = useState(null);
+  const [estadoSubida, setEstadoSubida] = useState('Subiendo prueba...');
   const [misionesCompletadas, setMisionesCompletadas] = useState([]);
   const [misionSeleccionada, setMisionSeleccionada] = useState(null);
+  const [pendienteGuardado, setPendienteGuardado] = useState(null);
+
+  const abortRef = useRef(null);
 
   const cargarMisiones = async () => {
     setCargandoMisiones(true);
@@ -34,55 +39,117 @@ const ListaMisiones = ({ invitadoId, onMisionCompletada }) => {
     cargarMisiones();
   }, [invitadoId]);
 
+  const cancelarSubida = () => {
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
+    setMisionCargando(null);
+  };
+
+  const guardarCapturaEnBackend = async ({ misionId, puntosMision, urlMultimedia }) => {
+    setEstadoSubida('Guardando puntos...');
+    await apiFetch('/api/capturas', {
+      method: 'POST',
+      body: JSON.stringify({
+        invitadoId,
+        misionId,
+        urlMultimedia
+      })
+    });
+
+    setPendienteGuardado(null);
+    setMisionesCompletadas((prev) => (prev.includes(misionId) ? prev : [...prev, misionId]));
+    onMisionCompletada(puntosMision);
+
+    confetti({
+      particleCount: 45,
+      spread: 60,
+      origin: { y: 0.75 },
+      colors: ['#9A8548', '#C4B27E', '#F6F3EA', '#5E7A62']
+    });
+  };
+
+  const reintentarGuardado = async () => {
+    if (!pendienteGuardado) return;
+    setMisionCargando(pendienteGuardado.misionId);
+    try {
+      await guardarCapturaEnBackend(pendienteGuardado);
+    } catch (error) {
+      if (error.status === 409 || error.status === 400) {
+        setMisionesCompletadas((prev) =>
+          prev.includes(pendienteGuardado.misionId) ? prev : [...prev, pendienteGuardado.misionId]
+        );
+        setPendienteGuardado(null);
+      }
+      alert(error.message || 'Todavía no pudimos guardar. Probá de nuevo en unos segundos.');
+    } finally {
+      setMisionCargando(null);
+    }
+  };
+
   const manejarSubida = async (e, misionId, puntosMision) => {
-    const archivo = e.target.files[0];
-    if (!archivo) return;
+    const archivoOriginal = e.target.files[0];
+    if (!archivoOriginal) return;
+
+    const errorValidacion = validarArchivo(archivoOriginal);
+    if (errorValidacion) {
+      alert(errorValidacion);
+      e.target.value = null;
+      return;
+    }
 
     setMisionSeleccionada(null);
     setMisionCargando(misionId);
+    setEstadoSubida(
+      archivoOriginal.type.startsWith('image/') ? 'Optimizando foto...' : 'Subiendo video...'
+    );
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+    let urlSubida = null;
 
     try {
+      const archivoFinal = await comprimirImagen(archivoOriginal);
+      setEstadoSubida('Subiendo prueba...');
+
       const formData = new FormData();
-      formData.append('file', archivo);
+      formData.append('file', archivoFinal);
       formData.append('upload_preset', import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET);
+      formData.append('folder', 'bodapalo/misiones');
 
       const resCloudinary = await fetch(
         `https://api.cloudinary.com/v1_1/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/auto/upload`,
         {
           method: 'POST',
-          body: formData
+          body: formData,
+          signal: controller.signal
         }
       );
 
       if (!resCloudinary.ok) {
         throw new Error('No se pudo subir el archivo. Revisá tu señal e intentá de nuevo.');
       }
+
       const dataCloudinary = await resCloudinary.json();
+      urlSubida = dataCloudinary.secure_url;
 
-      await apiFetch('/api/capturas', {
-        method: 'POST',
-        body: JSON.stringify({
-          invitadoId,
-          misionId,
-          urlMultimedia: dataCloudinary.secure_url
-        })
-      });
-
-      setMisionesCompletadas((prev) => (prev.includes(misionId) ? prev : [...prev, misionId]));
-      onMisionCompletada(puntosMision);
-
-      confetti({
-        particleCount: 45,
-        spread: 60,
-        origin: { y: 0.75 },
-        colors: ['#9A8548', '#C4B27E', '#F6F3EA', '#5E7A62']
-      });
+      await guardarCapturaEnBackend({ misionId, puntosMision, urlMultimedia: urlSubida });
     } catch (error) {
+      if (error.name === 'AbortError') {
+        return; // El usuario tocó Cancelar
+      }
       if (error.status === 409 || error.status === 400) {
         setMisionesCompletadas((prev) => (prev.includes(misionId) ? prev : [...prev, misionId]));
+        alert(error.message || 'Ya completaste esta misión.');
+      } else if (urlSubida) {
+        // Cloudinary subió bien pero falló el backend: guardamos para reintentar sin perder la foto
+        setPendienteGuardado({ misionId, puntosMision, urlMultimedia: urlSubida });
+      } else {
+        alert(error.message || 'Hubo un error al subir la prueba.');
       }
-      alert(error.message || 'Hubo un error al subir la prueba.');
     } finally {
+      abortRef.current = null;
       setMisionCargando(null);
       e.target.value = null;
     }
@@ -130,13 +197,43 @@ const ListaMisiones = ({ invitadoId, onMisionCompletada }) => {
 
   return (
     <div className={styles.contenedor}>
-      {/* Overlay bloqueante mientras sube foto o video */}
+      {/* Overlay bloqueante mientras sube foto o video (ahora con botón Cancelar) */}
       {misionCargando !== null && (
         <div className={styles.overlaySubida}>
           <div className={styles.cajaSubida}>
             <div className={styles.spinner} />
-            <h3>Subiendo prueba...</h3>
+            <h3>{estadoSubida}</h3>
             <p>Por favor, no cierres ni cambies de pantalla.</p>
+            <button type="button" onClick={cancelarSubida} className={styles.btnCancelarSubida}>
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de reintento si Cloudinary subió pero falló el backend */}
+      {pendienteGuardado && misionCargando === null && (
+        <div className={styles.modalOverlay}>
+          <div className={styles.modalOpciones}>
+            <div className={styles.modalHeader}>
+              <h3>¡Tu archivo ya se subió!</h3>
+            </div>
+            <p className={styles.modalSubtitulo}>
+              La foto/video ya está a salvo, pero se cortó la señal al sumar tus puntos. Tocá para reintentar sin volver a subirla.
+            </p>
+            <div className={styles.listaOpciones}>
+              <button type="button" onClick={reintentarGuardado} className={styles.opcionBtn}>
+                <RefreshCw size={18} />
+                <span>Reintentar guardado</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendienteGuardado(null)}
+                className={`${styles.opcionBtn} ${styles.opcionSecundaria}`}
+              >
+                <span>Descartar</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -146,7 +146,7 @@
   top: 0;
   left: 0;
   width: 100vw;
-  height: 100vh;
+  height: 100dvh;
   background-color: rgba(61, 53, 38, 0.65);
   backdrop-filter: blur(3px);
   display: flex;
@@ -282,4 +282,17 @@
   background: #f6f3ea;
   color: #5c513d;
   border: 1px solid #dfd6be;
+}
+
+.btnCancelarSubida {
+  margin-top: 16px;
+  padding: 8px 18px;
+  border-radius: 10px;
+  border: 1px solid var(--dorado-borde);
+  background-color: var(--bg-suave);
+  color: var(--texto-oscuro);
+  font-family: var(--fuente-sans);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
 }

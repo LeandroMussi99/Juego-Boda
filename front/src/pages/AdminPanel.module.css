@@ -324,7 +324,7 @@
   top: 0;
   left: 0;
   width: 100vw;
-  height: 100vh;
+  height: 100dvh;
   background-color: rgba(61, 53, 38, 0.65);
   backdrop-filter: blur(3px);
   display: flex;

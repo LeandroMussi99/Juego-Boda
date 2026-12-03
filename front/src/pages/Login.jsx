@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Camera, User, Loader2, Heart, Sparkles } from 'lucide-react';
 import { apiFetch, storage, optimizarUrlCloudinary } from '../services/api';
 import styles from './Login.module.css';
@@ -14,6 +14,10 @@ const Login = ({ alCompletarLogin }) => {
   const [subiendoFoto, setSubiendoFoto] = useState(false);
   const [cargando, setCargando] = useState(false);
 
+  useEffect(() => {
+    fetch(`${import.meta.env.VITE_API_URL}/api/health`).catch(() => {});
+  }, []);
+
   const manejarSubidaFoto = async (e) => {
     const archivo = e.target.files[0];
     if (!archivo) return;
@@ -23,6 +27,7 @@ const Login = ({ alCompletarLogin }) => {
       const formData = new FormData();
       formData.append('file', archivo);
       formData.append('upload_preset', import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET);
+      formData.append('folder', 'bodapalo/perfiles');
 
       const resCloudinary = await fetch(
         `https://api.cloudinary.com/v1_1/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload`,
