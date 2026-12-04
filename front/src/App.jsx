@@ -6,6 +6,7 @@ import Ranking from './pages/Ranking';
 import AdminPanel from './pages/AdminPanel';
 import ListaMisiones from './components/ListaMisiones';
 import MenuNavegacion from './components/MenuNavegacion';
+import PantallaGigante from './pages/PantallaGigante';
 import Muro from './pages/Muro';
 import { apiFetch, storage, optimizarUrlCloudinary } from './services/api';
 import './App.css';
@@ -54,6 +55,10 @@ function App() {
       }
     });
   }, [invitado?.id, location.pathname]);
+
+  if (location.pathname === '/pantalla') {
+  return <PantallaGigante />;
+  }
 
   if (!invitado) {
     return <Login alCompletarLogin={manejarLogin} />;
