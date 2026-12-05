@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   ShieldCheck,
   Camera,
@@ -28,13 +28,11 @@ const AdminPanel = ({ adminActual }) => {
   const [modal, setModal] = useState(null);
   const [fotoAmpliada, setFotoAmpliada] = useState(null);
 
-  useEffect(() => {
-    cargarDatos();
-  }, []);
-
-  const cargarDatos = async () => {
-    setCargando(true);
-    setErrorCarga(null);
+  const cargarDatos = useCallback(async (silencioso = false) => {
+    if (!silencioso) {
+      setCargando(true);
+      setErrorCarga(null);
+    }
     try {
       const [dataJugadores, dataCapturas, dataAprobadas] = await Promise.all([
         apiFetch('/api/invitados'),
@@ -44,13 +42,40 @@ const AdminPanel = ({ adminActual }) => {
       setJugadores(Array.isArray(dataJugadores) ? dataJugadores : []);
       setCapturas(Array.isArray(dataCapturas) ? dataCapturas : []);
       setAprobadas(Array.isArray(dataAprobadas) ? dataAprobadas : []);
+      setErrorCarga(null);
     } catch (error) {
       console.error('Error al cargar datos:', error);
-      setErrorCarga(error.message || 'No se pudieron cargar los datos.');
+      if (!silencioso) {
+        setErrorCarga(error.message || 'No se pudieron cargar los datos.');
+      }
     } finally {
-      setCargando(false);
+      if (!silencioso) {
+        setCargando(false);
+      }
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    cargarDatos(false);
+
+    const intervalo = setInterval(() => {
+      if (!document.hidden) {
+        cargarDatos(true);
+      }
+    }, 15000);
+
+    const alVolverAPestana = () => {
+      if (!document.hidden) {
+        cargarDatos(true);
+      }
+    };
+    document.addEventListener('visibilitychange', alVolverAPestana);
+
+    return () => {
+      clearInterval(intervalo);
+      document.removeEventListener('visibilitychange', alVolverAPestana);
+    };
+  }, [cargarDatos]);
 
   const esVideo = (url) => {
     if (!url) return false;
@@ -203,7 +228,7 @@ const AdminPanel = ({ adminActual }) => {
         <AlertTriangle size={28} strokeWidth={1.6} className={styles.iconoVacio} />
         <h3>No pudimos cargar el panel</h3>
         <p>{errorCarga}</p>
-        <button onClick={cargarDatos} className={styles.btnReintentar}>
+        <button onClick={() => cargarDatos(false)} className={styles.btnReintentar}>
           <RefreshCw size={15} /> Reintentar
         </button>
       </div>
