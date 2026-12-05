@@ -12,7 +12,8 @@ import {
   UserMinus,
   AlertTriangle,
   Sparkles,
-  RefreshCw
+  RefreshCw,
+  Filter
 } from 'lucide-react';
 import { apiFetch, optimizarUrlCloudinary } from '../services/api';
 import styles from './AdminPanel.module.css';
@@ -27,6 +28,7 @@ const AdminPanel = ({ adminActual }) => {
 
   const [modal, setModal] = useState(null);
   const [fotoAmpliada, setFotoAmpliada] = useState(null);
+  const [filtroInvitado, setFiltroInvitado] = useState('');
 
   const cargarDatos = useCallback(async (silencioso = false) => {
     if (!silencioso) {
@@ -235,6 +237,18 @@ const AdminPanel = ({ adminActual }) => {
     );
   }
 
+  const jugadoresOrdenados = [...jugadores].sort(
+    (a, b) => (b.puntosTotales || 0) - (a.puntosTotales || 0)
+  );
+
+  const capturasFiltradas = filtroInvitado
+    ? capturas.filter((c) => c.nombreInvitado === filtroInvitado)
+    : capturas;
+
+  const aprobadasFiltradas = filtroInvitado
+    ? aprobadas.filter((c) => c.nombreInvitado === filtroInvitado)
+    : aprobadas;
+
   return (
     <div className={styles.contenedor}>
       <h2 className={styles.titulo}>
@@ -267,17 +281,51 @@ const AdminPanel = ({ adminActual }) => {
         </button>
       </div>
 
+      {/* FILTRO POR INVITADO (ORDENADO POR RANKING) */}
+      {vistaActiva !== 'agentes' && (
+        <div className={styles.barraFiltro}>
+          <Filter size={16} strokeWidth={2} className={styles.iconoFiltro} />
+          <select
+            value={filtroInvitado}
+            onChange={(e) => setFiltroInvitado(e.target.value)}
+            className={styles.selectFiltro}
+            aria-label="Filtrar por invitado"
+          >
+            <option value="">Todos los invitados</option>
+            {jugadoresOrdenados.map((j, idx) => (
+              <option key={j.id} value={j.nombre}>
+                #{idx + 1} {j.nombre} ({j.puntosTotales || 0} pts)
+              </option>
+            ))}
+          </select>
+          {filtroInvitado && (
+            <button
+              type="button"
+              onClick={() => setFiltroInvitado('')}
+              className={styles.btnLimpiarFiltro}
+              aria-label="Limpiar filtro"
+            >
+              <X size={15} />
+            </button>
+          )}
+        </div>
+      )}
+
       {/* VISTA 1: PENDIENTES */}
       {vistaActiva === 'fotos' && (
         <div className={styles.gridFotos}>
-          {capturas.length === 0 ? (
+          {capturasFiltradas.length === 0 ? (
             <div className={styles.mensajeVacio}>
               <Sparkles size={28} strokeWidth={1.6} className={styles.iconoVacio} />
-              <h3>¡Todo al día!</h3>
-              <p>No hay misiones pendientes de revisión.</p>
+              <h3>{filtroInvitado ? 'Sin pendientes de este invitado' : '¡Todo al día!'}</h3>
+              <p>
+                {filtroInvitado
+                  ? `${filtroInvitado} no tiene pruebas pendientes de revisión.`
+                  : 'No hay misiones pendientes de revisión.'}
+              </p>
             </div>
           ) : (
-            capturas.map((captura) => renderTarjetaCaptura(captura, false))
+            capturasFiltradas.map((captura) => renderTarjetaCaptura(captura, false))
           )}
         </div>
       )}
@@ -285,14 +333,18 @@ const AdminPanel = ({ adminActual }) => {
       {/* VISTA 2: APROBADAS */}
       {vistaActiva === 'aprobadas' && (
         <div className={styles.gridFotos}>
-          {aprobadas.length === 0 ? (
+          {aprobadasFiltradas.length === 0 ? (
             <div className={styles.mensajeVacio}>
               <Camera size={28} strokeWidth={1.6} className={styles.iconoVacio} />
               <h3>Sin fotos aprobadas</h3>
-              <p>Las pruebas que apruebes van a aparecer acá.</p>
+              <p>
+                {filtroInvitado
+                  ? `${filtroInvitado} todavía no tiene pruebas aprobadas.`
+                  : 'Las pruebas que apruebes van a aparecer acá.'}
+              </p>
             </div>
           ) : (
-            aprobadas.map((captura) => renderTarjetaCaptura(captura, true))
+            aprobadasFiltradas.map((captura) => renderTarjetaCaptura(captura, true))
           )}
         </div>
       )}
